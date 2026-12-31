@@ -22,6 +22,8 @@ export interface FileValidationResult {
   accepted: SelectedUploadFile[];
   rejected: RejectedUploadFile[];
   duplicateCount: number;
+  savedDuplicateCount: number;
+  batchDuplicateCount: number;
 }
 
 export type CategoryAccent = "blue" | "sage" | "slate";
@@ -33,6 +35,7 @@ export interface CategoryPreviewItem {
   count: number;
   accent: CategoryAccent;
   iconName: "chat" | "gaming" | "uncategorized";
+  badgeLabel?: string;
 }
 
 export interface OverviewStatItem {

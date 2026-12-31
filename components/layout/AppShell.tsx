@@ -20,6 +20,7 @@ interface TabletNavItem {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  href?: string;
   active?: boolean;
   phaseHint?: string;
 }
@@ -30,7 +31,7 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     id: "all-screenshots",
     label: "All Screenshots",
     icon: Images,
-    phaseHint: "Coming in Phase 02",
+    href: "#screenshot-gallery",
   },
   {
     id: "categories",
@@ -42,7 +43,7 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
-    phaseHint: "Coming in Phase 02",
+    phaseHint: "Filtering arrives in Phase 04",
   },
   {
     id: "settings",
@@ -111,6 +112,19 @@ export function AppShell({ children }: AppShellProps) {
                   href="#overview-top"
                   aria-current="page"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </a>
+              );
+            }
+
+            if (item.href) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>

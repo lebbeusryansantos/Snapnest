@@ -14,6 +14,7 @@ interface NavItemConfig {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  href?: string;
   active?: boolean;
   upcoming?: boolean;
   phaseHint?: string;
@@ -30,8 +31,7 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: "all-screenshots",
     label: "All Screenshots",
     icon: Images,
-    upcoming: true,
-    phaseHint: "Coming in Phase 02",
+    href: "#screenshot-gallery",
   },
   {
     id: "categories",
@@ -45,7 +45,7 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     label: "Uncategorized",
     icon: Inbox,
     upcoming: true,
-    phaseHint: "Coming in Phase 02",
+    phaseHint: "Filtering arrives in Phase 04",
   },
 ];
 
@@ -101,10 +101,25 @@ export function Sidebar({
                 return (
                   <li key={item.id}>
                     <a
-                      href="#overview-top"
+                      href={item.href ?? "#overview-top"}
                       onClick={onCloseMobile}
                       aria-current="page"
                       className="flex items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand transition-colors"
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </a>
+                  </li>
+                );
+              }
+
+              if (item.href && !item.upcoming) {
+                return (
+                  <li key={item.id}>
+                    <a
+                      href={item.href}
+                      onClick={onCloseMobile}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
@@ -182,10 +197,11 @@ export function Sidebar({
             <span>Local-first &amp; private</span>
           </div>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
-            Built to keep your screenshots on your own device.
+            Stored locally in this browser. Not synced between devices or a
+            permanent backup.
           </p>
           <p className="mt-2 text-[11px] font-medium text-ink-muted">
-            Phase 01 · Foundation
+            Phase 02 · Local Library
           </p>
         </div>
       </div>

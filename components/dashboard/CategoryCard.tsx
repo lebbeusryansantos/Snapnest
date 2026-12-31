@@ -57,7 +57,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full ${accent.dot}`}
             />
-            Preview
+            {category.badgeLabel ?? "Preview"}
           </span>
         </div>
 

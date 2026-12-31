@@ -62,16 +62,19 @@ export function isSupportedScreenshotFile(file: File): boolean {
   return hasSupportedExtension;
 }
 
-export function buildFileKey(file: Pick<File, "name" | "size" | "lastModified">): string {
+export function buildFileKey(
+  file: Pick<File, "name" | "size" | "lastModified">
+): string {
   return `${file.name}::${file.size}::${file.lastModified}`;
 }
 
 export function validateSelectedFiles(
   incomingFiles: FileList | File[],
-  existingFiles: SelectedUploadFile[]
+  existingFiles: SelectedUploadFile[],
+  savedFileKeys?: ReadonlySet<string>
 ): FileValidationResult {
   const fileArray = Array.from(incomingFiles);
-  const existingKeys = new Set(
+  const batchKeys = new Set(
     existingFiles.map((item) =>
       buildFileKey({
         name: item.name,
@@ -83,7 +86,8 @@ export function validateSelectedFiles(
 
   const accepted: SelectedUploadFile[] = [];
   const rejected: RejectedUploadFile[] = [];
-  let duplicateCount = 0;
+  let savedDuplicateCount = 0;
+  let batchDuplicateCount = 0;
 
   for (const file of fileArray) {
     if (!isSupportedScreenshotFile(file)) {
@@ -95,12 +99,18 @@ export function validateSelectedFiles(
     }
 
     const key = buildFileKey(file);
-    if (existingKeys.has(key)) {
-      duplicateCount += 1;
+
+    if (savedFileKeys?.has(key)) {
+      savedDuplicateCount += 1;
       continue;
     }
 
-    existingKeys.add(key);
+    if (batchKeys.has(key)) {
+      batchDuplicateCount += 1;
+      continue;
+    }
+
+    batchKeys.add(key);
     accepted.push({
       id: `${key}::${accepted.length}`,
       file,
@@ -112,7 +122,13 @@ export function validateSelectedFiles(
     });
   }
 
-  return { accepted, rejected, duplicateCount };
+  return {
+    accepted,
+    rejected,
+    duplicateCount: savedDuplicateCount + batchDuplicateCount,
+    savedDuplicateCount,
+    batchDuplicateCount,
+  };
 }
 
 export function formatFileSize(bytes: number): string {
@@ -131,4 +147,17 @@ export function formatFileSize(bytes: number): string {
 
   const gb = mb / 1024;
   return `${gb.toFixed(2)} GB`;
+}
+
+export function formatDateAdded(timestamp: number): string {
+  if (!Number.isFinite(timestamp)) return "";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(timestamp));
+  } catch {
+    return new Date(timestamp).toDateString();
+  }
 }
