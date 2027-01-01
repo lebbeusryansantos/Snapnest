@@ -38,7 +38,7 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
   },
   {
     id: "all-screenshots",
-    label: "Screenshots",
+    label: "Library",
     icon: Images,
     hashHref: "#screenshot-gallery",
     routeHref: "/#screenshot-gallery",
@@ -108,19 +108,22 @@ export function AppShell({ children }: AppShellProps) {
       {/* Tablet compact top navigation bar (768px - 1023px) */}
       <header
         aria-label="Tablet navigation"
-        className="sticky top-0 z-30 hidden md:flex lg:hidden items-center justify-between gap-3 border-b border-line bg-surface/95 backdrop-blur-xs px-5 py-3"
+        className="sticky top-0 z-30 hidden md:flex lg:hidden flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/95 backdrop-blur-xs px-4 py-2.5"
       >
         <Link href="/" className="shrink-0">
           <SnapnestLogo size="sm" />
         </Link>
 
-        <nav aria-label="Compact navigation" className="flex items-center gap-1">
+        <nav
+          aria-label="Compact navigation"
+          className="flex flex-wrap items-center justify-end gap-1 min-w-0"
+        >
           {TABLET_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = isHome && item.id === "overview";
             const linkClass = isActive
-              ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
-              : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors";
+              ? "inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-brand-soft px-2 py-1 text-xs font-medium text-brand whitespace-nowrap"
+              : "inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors whitespace-nowrap";
 
             if (isHome) {
               return (
@@ -150,8 +153,8 @@ export function AppShell({ children }: AppShellProps) {
             aria-current={pathname === "/about" ? "page" : undefined}
             className={
               pathname === "/about"
-                ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
-                : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                ? "inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-brand-soft px-2 py-1 text-xs font-medium text-brand whitespace-nowrap"
+                : "inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors whitespace-nowrap"
             }
           >
             <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -163,8 +166,8 @@ export function AppShell({ children }: AppShellProps) {
             aria-current={pathname === "/updates" ? "page" : undefined}
             className={
               pathname === "/updates"
-                ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
-                : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                ? "inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-brand-soft px-2 py-1 text-xs font-medium text-brand whitespace-nowrap"
+                : "inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors whitespace-nowrap"
             }
           >
             <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -175,7 +178,7 @@ export function AppShell({ children }: AppShellProps) {
             <button
               type="button"
               onClick={() => dispatchSnapnestNav("export-zip")}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer whitespace-nowrap"
             >
               <Download
                 className="h-3.5 w-3.5 shrink-0 text-brand"
@@ -186,7 +189,7 @@ export function AppShell({ children }: AppShellProps) {
           ) : (
             <Link
               href="/#export-zip"
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors whitespace-nowrap"
             >
               <Download
                 className="h-3.5 w-3.5 shrink-0 text-brand"
