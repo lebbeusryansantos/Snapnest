@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Download,
   Folders,
+  History,
   Images,
   Inbox,
+  Info,
   LayoutGrid,
   Menu,
 } from "lucide-react";
@@ -20,8 +24,8 @@ interface TabletNavItem {
   id: "overview" | "all-screenshots" | "categories" | "uncategorized";
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  href: string;
-  active?: boolean;
+  hashHref: string;
+  routeHref: string;
 }
 
 const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
@@ -29,31 +33,36 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     id: "overview",
     label: "Overview",
     icon: LayoutGrid,
-    href: "#overview-top",
-    active: true,
+    hashHref: "#overview-top",
+    routeHref: "/",
   },
   {
     id: "all-screenshots",
-    label: "All Screenshots",
+    label: "Screenshots",
     icon: Images,
-    href: "#screenshot-gallery",
+    hashHref: "#screenshot-gallery",
+    routeHref: "/#screenshot-gallery",
   },
   {
     id: "categories",
     label: "Categories",
     icon: Folders,
-    href: "#collections-section",
+    hashHref: "#collections-section",
+    routeHref: "/#collections-section",
   },
   {
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
-    href: "#uncategorized",
+    hashHref: "#uncategorized",
+    routeHref: "/#uncategorized",
   },
 ];
 
 export function AppShell({ children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const isHome = pathname === "/";
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -79,7 +88,9 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Mobile compact header (< 768px) */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface/95 backdrop-blur-xs px-4 py-3 md:hidden">
-        <SnapnestLogo size="sm" />
+        <Link href="/" className="min-w-0">
+          <SnapnestLogo size="sm" />
+        </Link>
         <button
           type="button"
           id="mobile-nav-toggle"
@@ -99,19 +110,26 @@ export function AppShell({ children }: AppShellProps) {
         aria-label="Tablet navigation"
         className="sticky top-0 z-30 hidden md:flex lg:hidden items-center justify-between gap-3 border-b border-line bg-surface/95 backdrop-blur-xs px-5 py-3"
       >
-        <SnapnestLogo size="sm" />
+        <Link href="/" className="shrink-0">
+          <SnapnestLogo size="sm" />
+        </Link>
 
         <nav aria-label="Compact navigation" className="flex items-center gap-1">
           {TABLET_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            if (item.active) {
+            const isActive = isHome && item.id === "overview";
+            const linkClass = isActive
+              ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
+              : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors";
+
+            if (isHome) {
               return (
                 <a
                   key={item.id}
-                  href={item.href}
+                  href={item.hashHref}
                   onClick={() => dispatchSnapnestNav(item.id)}
-                  aria-current="page"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
+                  aria-current={isActive ? "page" : undefined}
+                  className={linkClass}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
@@ -120,26 +138,63 @@ export function AppShell({ children }: AppShellProps) {
             }
 
             return (
-              <a
-                key={item.id}
-                href={item.href}
-                onClick={() => dispatchSnapnestNav(item.id)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
-              >
+              <Link key={item.id} href={item.routeHref} className={linkClass}>
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
-              </a>
+              </Link>
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => dispatchSnapnestNav("export-zip")}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+          <Link
+            href="/about"
+            aria-current={pathname === "/about" ? "page" : undefined}
+            className={
+              pathname === "/about"
+                ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
+                : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+            }
           >
-            <Download className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
-            <span>Export</span>
-          </button>
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>About</span>
+          </Link>
+
+          <Link
+            href="/updates"
+            aria-current={pathname === "/updates" ? "page" : undefined}
+            className={
+              pathname === "/updates"
+                ? "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
+                : "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+            }
+          >
+            <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Updates</span>
+          </Link>
+
+          {isHome ? (
+            <button
+              type="button"
+              onClick={() => dispatchSnapnestNav("export-zip")}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            >
+              <Download
+                className="h-3.5 w-3.5 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <span>Export</span>
+            </button>
+          ) : (
+            <Link
+              href="/#export-zip"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
+            >
+              <Download
+                className="h-3.5 w-3.5 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <span>Export</span>
+            </Link>
+          )}
         </nav>
       </header>
 

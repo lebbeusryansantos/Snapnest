@@ -257,6 +257,9 @@ export function DashboardClient() {
           behavior: "smooth",
           block: "start",
         });
+      } else if (hash === "#export-zip") {
+        setExportInitialScope("all");
+        setExportDialogOpen(true);
       }
     }
 
