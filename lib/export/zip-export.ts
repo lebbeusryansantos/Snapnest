@@ -1,14 +1,13 @@
 import { Zip, ZipPassThrough } from "fflate";
 import { getCategoryLabel } from "@/lib/categories";
 import { getOriginalImageBlob } from "@/lib/storage/screenshot-repository";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import type { CustomCategoryRecord, ScreenshotRecord } from "@/types/screenshot";
 
-export type ZipExportScope =
-  | "all"
-  | "chat-conversations"
-  | "gaming"
-  | "uncategorized"
-  | "selected";
+/**
+ * Scope for ZIP export: entire library, currently checked selection,
+ * uncategorized items, or any built-in / custom category ID.
+ */
+export type ZipExportScope = "all" | "selected" | "uncategorized" | (string & {});
 
 export interface ZipExportProgress {
   total: number;
@@ -65,6 +64,15 @@ export function sanitizeExportFileName(
   return cleaned;
 }
 
+export function sanitizeFolderName(rawFolder: string): string {
+  const cleaned = rawFolder
+    .replace(/[\\/]/g, "-")
+    .replace(/[<>:"|?*\u0000-\u001F]/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return cleaned || "Uncategorized";
+}
+
 export function splitFileName(fileName: string): { stem: string; ext: string } {
   const dotIndex = fileName.lastIndexOf(".");
   if (dotIndex <= 0) {
@@ -85,7 +93,7 @@ export function createUniqueZipPath(
   fileName: string,
   usedLowercasePaths: Set<string>
 ): string {
-  const safeFolder = folderName.replace(/[\\/]/g, "-").trim() || "Uncategorized";
+  const safeFolder = sanitizeFolderName(folderName);
   const initialPath = `${safeFolder}/${fileName}`;
   if (!usedLowercasePaths.has(initialPath.toLowerCase())) {
     usedLowercasePaths.add(initialPath.toLowerCase());
@@ -108,24 +116,39 @@ export function createUniqueZipPath(
   return fallback;
 }
 
-export function getArchiveFileName(scope: ZipExportScope): string {
+function toArchiveSlug(label: string): string {
+  const slug = label
+    .replace(/&/g, "and")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "Category";
+}
+
+export function getArchiveFileName(
+  scope: ZipExportScope,
+  customCategories: readonly CustomCategoryRecord[] = []
+): string {
+  if (scope === "all") return "Snapnest-Export.zip";
+  if (scope === "selected") return "Snapnest-Selected-Export.zip";
+  if (scope === "uncategorized") return "Snapnest-Uncategorized.zip";
   if (scope === "chat-conversations") return "Snapnest-Chat-Conversations.zip";
   if (scope === "gaming") return "Snapnest-Gaming.zip";
-  if (scope === "uncategorized") return "Snapnest-Uncategorized.zip";
-  if (scope === "selected") return "Snapnest-Selected-Export.zip";
-  return "Snapnest-Export.zip";
+
+  const label = getCategoryLabel(scope, customCategories);
+  return `Snapnest-${toArchiveSlug(label)}.zip`;
 }
 
 /**
  * Builds a browser-local ZIP archive containing original full-resolution images
- * organized into category folders (`Chat Conversations/`, `Gaming/`, `Uncategorized/`).
- * Uses STORE mode (`ZipPassThrough`) to preserve original image quality with zero
- * recompression overhead.
+ * organized into category folders (built-in, custom, and `Uncategorized/`).
+ * Uses STORE mode (`ZipPassThrough`) to preserve original image bytes with zero
+ * recompression overhead and yields periodically to keep large exports responsive.
  */
 export async function buildScreenshotsZipBlob(
   screenshots: readonly ScreenshotRecord[],
   options?: {
     scope?: ZipExportScope;
+    customCategories?: readonly CustomCategoryRecord[];
     loadOriginalBlob?: OriginalBlobLoader;
     onProgress?: (progress: ZipExportProgress) => void;
   }
@@ -135,6 +158,7 @@ export async function buildScreenshotsZipBlob(
   }
 
   const scope = options?.scope ?? "all";
+  const customCategories = options?.customCategories ?? [];
   const loadOriginal: OriginalBlobLoader =
     options?.loadOriginalBlob ??
     (async (id: string) => {
@@ -185,7 +209,7 @@ export async function buildScreenshotsZipBlob(
         continue;
       }
 
-      const folderName = getCategoryLabel(record.categoryId);
+      const folderName = getCategoryLabel(record.categoryId, customCategories);
       const safeFileName = sanitizeExportFileName(record.name, record.fileType);
       const entryPath = createUniqueZipPath(folderName, safeFileName, usedPaths);
 
@@ -238,7 +262,7 @@ export async function buildScreenshotsZipBlob(
 
   return {
     blob,
-    archiveName: getArchiveFileName(scope),
+    archiveName: getArchiveFileName(scope, customCategories),
     exportedCount,
     skippedFiles,
     entries,

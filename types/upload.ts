@@ -26,7 +26,36 @@ export interface FileValidationResult {
   batchDuplicateCount: number;
 }
 
-export type CategoryAccent = "blue" | "sage" | "slate";
+export type CategoryAccent =
+  | "blue"
+  | "sage"
+  | "indigo"
+  | "sky"
+  | "rose"
+  | "violet"
+  | "teal"
+  | "amber"
+  | "slate"
+  | "stone"
+  | "orange"
+  | "emerald";
+
+export type CategoryIconName =
+  | "chat"
+  | "gaming"
+  | "academics"
+  | "social"
+  | "photos"
+  | "events"
+  | "work"
+  | "shopping"
+  | "news"
+  | "documents"
+  | "memes"
+  | "travel"
+  | "other"
+  | "custom"
+  | "uncategorized";
 
 export interface CategoryPreviewItem {
   id: string;
@@ -34,8 +63,9 @@ export interface CategoryPreviewItem {
   description: string;
   count: number;
   accent: CategoryAccent;
-  iconName: "chat" | "gaming" | "uncategorized";
+  iconName: CategoryIconName;
   badgeLabel?: string;
+  isCustom?: boolean;
 }
 
 export interface OverviewStatItem {

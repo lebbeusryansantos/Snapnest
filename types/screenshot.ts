@@ -1,3 +1,5 @@
+import type { CategoryAccent } from "@/types/upload";
+
 export type ClassificationStatus =
   | "pending"
   | "processing"
@@ -11,6 +13,13 @@ export interface UploadSessionRecord {
   id: string;
   createdAt: number;
   initialCount: number;
+}
+
+export interface CustomCategoryRecord {
+  id: string;
+  name: string;
+  createdAt: number;
+  accent: CategoryAccent;
 }
 
 export const LEGACY_SESSION_FILTER_ID = "legacy";
@@ -48,6 +57,10 @@ export interface ScreenshotRecord {
   // Phase 05B upload session metadata (distinct from original file lastModified)
   uploadSessionId?: string | null;
   uploadSessionCreatedAt?: number | null;
+  // Phase 06 taxonomy & explanation metadata (optional on pre-Phase-06 records)
+  classificationTaxonomyVersion?: string | null;
+  classificationReason?: string | null;
+  classificationSuggestedCategoryId?: string | null;
 }
 
 export interface ImageBlobRecord {
@@ -76,6 +89,8 @@ export type StorageErrorCode =
   | "MANUAL_PROTECTED"
   | "LOCKED_BY_OTHER_TAB"
   | "LEASE_LOST"
+  | "INVALID_INPUT"
+  | "CATEGORY_IN_USE"
   | "UNKNOWN";
 
 export class StorageError extends Error {
@@ -145,9 +160,9 @@ export interface ClassificationBatchSummary {
 }
 
 /**
- * Safely normalizes Phase 02, Phase 03, or Phase 05B records so callers always
- * observe consistent classification and upload session metadata without
- * mutating stored image blobs.
+ * Safely normalizes Phase 02, Phase 03, Phase 05B, or Phase 06 records so
+ * callers always observe consistent classification, session, and taxonomy
+ * metadata without mutating stored image blobs.
  */
 export function normalizeScreenshotRecord(
   record: ScreenshotRecord
@@ -172,5 +187,9 @@ export function normalizeScreenshotRecord(
     processingLeaseExpiresAt: record.processingLeaseExpiresAt ?? null,
     uploadSessionId: record.uploadSessionId ?? null,
     uploadSessionCreatedAt: record.uploadSessionCreatedAt ?? null,
+    classificationTaxonomyVersion: record.classificationTaxonomyVersion ?? null,
+    classificationReason: record.classificationReason ?? null,
+    classificationSuggestedCategoryId:
+      record.classificationSuggestedCategoryId ?? null,
   };
 }

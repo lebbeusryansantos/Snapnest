@@ -1,3 +1,8 @@
+import {
+  CUSTOM_CATEGORY_ID_PREFIX,
+  pickCustomCategoryAccent,
+  validateCustomCategoryName,
+} from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
 import {
   BLOB_INDEXES,
@@ -12,6 +17,7 @@ import {
   StorageError,
   type ClassificationSource,
   type ClassificationStatus,
+  type CustomCategoryRecord,
   type ImageBlobRecord,
   type ScreenshotRecord,
   type ThumbnailRecord,
@@ -125,6 +131,9 @@ export async function saveScreenshot({
     processingLeaseExpiresAt: null,
     uploadSessionId,
     uploadSessionCreatedAt,
+    classificationTaxonomyVersion: null,
+    classificationReason: null,
+    classificationSuggestedCategoryId: null,
   };
 
   const imageBlobRecord: ImageBlobRecord = {
@@ -269,6 +278,9 @@ export interface ClassificationUpdatePatch {
   classificationError?: string | null;
   processingOwnerId?: string | null;
   processingLeaseExpiresAt?: number | null;
+  classificationTaxonomyVersion?: string | null;
+  classificationReason?: string | null;
+  classificationSuggestedCategoryId?: string | null;
 }
 
 export interface ClassificationUpdateOptions {
@@ -447,6 +459,18 @@ export async function updateScreenshotClassification(
               : existing.classificationError,
           processingOwnerId: nextOwnerId,
           processingLeaseExpiresAt: nextLeaseExpiresAt,
+          classificationTaxonomyVersion:
+            patch.classificationTaxonomyVersion !== undefined
+              ? patch.classificationTaxonomyVersion
+              : existing.classificationTaxonomyVersion,
+          classificationReason:
+            patch.classificationReason !== undefined
+              ? patch.classificationReason
+              : existing.classificationReason,
+          classificationSuggestedCategoryId:
+            patch.classificationSuggestedCategoryId !== undefined
+              ? patch.classificationSuggestedCategoryId
+              : existing.classificationSuggestedCategoryId,
         };
 
         store.put(updatedRecord);
@@ -509,6 +533,8 @@ export async function setManualScreenshotCategory(
       classificationError: null,
       processingOwnerId: null,
       processingLeaseExpiresAt: null,
+      classificationReason: null,
+      classificationSuggestedCategoryId: null,
     },
     { allowManualOverride: true }
   );
@@ -776,6 +802,8 @@ export async function setManualScreenshotCategoryBulk(
             classificationError: null,
             processingOwnerId: null,
             processingLeaseExpiresAt: null,
+            classificationReason: null,
+            classificationSuggestedCategoryId: null,
           };
           updatedRecords.push(updated);
           store.put(updated);
@@ -857,6 +885,232 @@ export async function deleteScreenshotsBulk(
     throw mapIndexedDBError(
       error,
       "Could not delete the selected screenshots. Your saved library was left unchanged."
+    );
+  }
+}
+
+/**
+ * Retrieves all user-created custom categories sorted alphabetically.
+ */
+export async function listCustomCategories(): Promise<CustomCategoryRecord[]> {
+  const db = await openSnapnestDB();
+
+  try {
+    const records = await new Promise<CustomCategoryRecord[]>(
+      (resolve, reject) => {
+        const transaction = db.transaction(
+          SNAPNEST_STORES.customCategories,
+          "readonly"
+        );
+        const store = transaction.objectStore(SNAPNEST_STORES.customCategories);
+        const request = store.getAll();
+
+        let result: CustomCategoryRecord[] = [];
+        request.onsuccess = () => {
+          result = request.result;
+        };
+        request.onerror = () => reject(request.error);
+        transaction.oncomplete = () => resolve(result);
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      }
+    );
+
+    return records.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    );
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not load custom categories from local storage."
+    );
+  }
+}
+
+/**
+ * Validates and persists a new user-created custom category using a stable
+ * `custom-<uuid>` identifier (never relying on display name as DB key).
+ */
+export async function createCustomCategory(
+  rawName: string
+): Promise<CustomCategoryRecord> {
+  const db = await openSnapnestDB();
+
+  try {
+    return await new Promise<CustomCategoryRecord>((resolve, reject) => {
+      const transaction = db.transaction(
+        SNAPNEST_STORES.customCategories,
+        "readwrite"
+      );
+      const store = transaction.objectStore(SNAPNEST_STORES.customCategories);
+      let created: CustomCategoryRecord | null = null;
+      let customAbortError: StorageError | null = null;
+
+      transaction.oncomplete = () => {
+        if (created) {
+          resolve(created);
+        }
+      };
+      transaction.onerror = () => {
+        if (!customAbortError) {
+          reject(transaction.error);
+        }
+      };
+      transaction.onabort = () => {
+        if (customAbortError) {
+          reject(customAbortError);
+          return;
+        }
+        reject(
+          transaction.error ??
+            new StorageError(
+              "TRANSACTION_FAILED",
+              "Could not create the custom category."
+            )
+        );
+      };
+
+      const allReq = store.getAll();
+      allReq.onsuccess = () => {
+        const existing = (allReq.result as CustomCategoryRecord[]) ?? [];
+        const validation = validateCustomCategoryName(rawName, existing);
+        if (!validation.valid) {
+          customAbortError = new StorageError(
+            "INVALID_INPUT",
+            validation.error
+          );
+          transaction.abort();
+          return;
+        }
+
+        const id = `${CUSTOM_CATEGORY_ID_PREFIX}${createStableId()}`;
+        created = {
+          id,
+          name: validation.normalizedName,
+          createdAt: Date.now(),
+          accent: pickCustomCategoryAccent(validation.normalizedName),
+        };
+        store.add(created);
+      };
+      allReq.onerror = () => reject(allReq.error);
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not save your custom category to local storage."
+    );
+  }
+}
+
+export interface DeleteCustomCategoryResult {
+  deletedCategoryId: string;
+  reassignedScreenshots: ScreenshotRecord[];
+}
+
+/**
+ * Deletes a user-created custom category safely inside a single transaction.
+ * Refuses deletion with `CATEGORY_IN_USE` if screenshots still belong to this
+ * category unless `reassignToCategoryId` (e.g. `null` for Uncategorized or
+ * another valid category ID) is explicitly specified.
+ */
+export async function deleteCustomCategory(
+  categoryId: string,
+  options?: { reassignToCategoryId?: string | null }
+): Promise<DeleteCustomCategoryResult> {
+  const db = await openSnapnestDB();
+
+  try {
+    return await new Promise<DeleteCustomCategoryResult>((resolve, reject) => {
+      const transaction = db.transaction(
+        [SNAPNEST_STORES.customCategories, SNAPNEST_STORES.screenshots],
+        "readwrite"
+      );
+      const customStore = transaction.objectStore(
+        SNAPNEST_STORES.customCategories
+      );
+      const screenshotsStore = transaction.objectStore(
+        SNAPNEST_STORES.screenshots
+      );
+
+      let customAbortError: StorageError | null = null;
+      const reassignedScreenshots: ScreenshotRecord[] = [];
+
+      transaction.oncomplete = () =>
+        resolve({
+          deletedCategoryId: categoryId,
+          reassignedScreenshots,
+        });
+      transaction.onerror = () => {
+        if (!customAbortError) {
+          reject(transaction.error);
+        }
+      };
+      transaction.onabort = () => {
+        if (customAbortError) {
+          reject(customAbortError);
+          return;
+        }
+        reject(
+          transaction.error ??
+            new StorageError(
+              "TRANSACTION_FAILED",
+              "The custom category deletion was interrupted."
+            )
+        );
+      };
+
+      const categoryIndex = screenshotsStore.index(
+        SCREENSHOT_INDEXES.byCategoryId
+      );
+      const matchingReq = categoryIndex.getAll(IDBKeyRange.only(categoryId));
+
+      matchingReq.onsuccess = () => {
+        const matching = (matchingReq.result as ScreenshotRecord[]) ?? [];
+
+        if (
+          matching.length > 0 &&
+          options?.reassignToCategoryId === undefined
+        ) {
+          customAbortError = new StorageError(
+            "CATEGORY_IN_USE",
+            `This category still contains ${matching.length} ${
+              matching.length === 1 ? "screenshot" : "screenshots"
+            }. Choose a destination category before removing it.`
+          );
+          transaction.abort();
+          return;
+        }
+
+        const now = Date.now();
+        if (matching.length > 0) {
+          const targetCategory = options?.reassignToCategoryId ?? null;
+          for (const raw of matching) {
+            const existing = normalizeScreenshotRecord(raw);
+            const updated: ScreenshotRecord = {
+              ...existing,
+              categoryId: targetCategory,
+              classificationStatus: "completed",
+              classificationSource: "manual",
+              classifiedAt: now,
+              manuallyReviewed: true,
+              processingOwnerId: null,
+              processingLeaseExpiresAt: null,
+              classificationReason: null,
+              classificationSuggestedCategoryId: null,
+            };
+            reassignedScreenshots.push(updated);
+            screenshotsStore.put(updated);
+          }
+        }
+
+        customStore.delete(categoryId);
+      };
+      matchingReq.onerror = () => reject(matchingReq.error);
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not remove the custom category from local storage."
     );
   }
 }

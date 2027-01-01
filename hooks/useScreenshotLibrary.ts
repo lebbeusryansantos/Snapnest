@@ -1,13 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CATEGORY_IDS } from "@/lib/categories";
+import {
+  AI_TAXONOMY_VERSION,
+  CATEGORY_IDS,
+  resolveAllCategories,
+} from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
 import {
+  createCustomCategory,
   createUploadSessionDraft,
+  deleteCustomCategory,
   deleteScreenshot,
   deleteScreenshotsBulk,
   getTabSessionId,
+  listCustomCategories,
   listScreenshots,
   resetStuckProcessingScreenshots,
   saveScreenshot,
@@ -20,6 +27,7 @@ import { deriveUploadSessions } from "@/lib/gallery-filter";
 import {
   LEGACY_SESSION_FILTER_ID,
   StorageError,
+  type CustomCategoryRecord,
   type SaveBatchFailure,
   type SaveBatchProgress,
   type SaveBatchSummary,
@@ -41,6 +49,10 @@ export interface SaveBatchOutcome {
   newlySavedRecords: ScreenshotRecord[];
 }
 
+/**
+ * Eligible for initial / pending AI organization: never touches manually
+ * reviewed screenshots.
+ */
 export function isEligibleForAIClassification(
   record: ScreenshotRecord
 ): boolean {
@@ -56,8 +68,44 @@ export function isEligibleForAIClassification(
   return record.categoryId === null && record.classificationSource === null;
 }
 
+/**
+ * Eligible for explicit bulk AI reclassification (e.g., after upgrading to the
+ * expanded 13-category taxonomy): targets AI-classified, pending, or failed
+ * screenshots while strictly excluding all manually reviewed records.
+ */
+export function isEligibleForBulkReclassification(
+  record: ScreenshotRecord
+): boolean {
+  if (record.manuallyReviewed) {
+    return false;
+  }
+  if (record.classificationSource === "manual") {
+    return false;
+  }
+  return (
+    record.classificationSource === "ai" ||
+    record.classificationStatus === "pending" ||
+    record.classificationStatus === "failed" ||
+    (record.categoryId === null && record.classificationSource === null)
+  );
+}
+
+/**
+ * Returns true if the screenshot was previously classified by AI under an older
+ * taxonomy version (such as the original 2-category Chat/Gaming classifier).
+ */
+export function isOutdatedAIClassification(record: ScreenshotRecord): boolean {
+  if (record.manuallyReviewed || record.classificationSource !== "ai") {
+    return false;
+  }
+  return record.classificationTaxonomyVersion !== AI_TAXONOMY_VERSION;
+}
+
 export function useScreenshotLibrary() {
   const [screenshots, setScreenshots] = useState<ScreenshotRecord[]>([]);
+  const [customCategories, setCustomCategories] = useState<
+    CustomCategoryRecord[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,8 +121,12 @@ export function useScreenshotLibrary() {
       await resetStuckProcessingScreenshots({
         ownerId: getTabSessionId(),
       }).catch(() => 0);
-      const records = await listScreenshots();
+      const [records, loadedCustomCategories] = await Promise.all([
+        listScreenshots(),
+        listCustomCategories(),
+      ]);
       setScreenshots(records);
+      setCustomCategories(loadedCustomCategories);
     } catch (error) {
       const message =
         error instanceof Error
@@ -94,9 +146,13 @@ export function useScreenshotLibrary() {
         await resetStuckProcessingScreenshots({
           ownerId: getTabSessionId(),
         }).catch(() => 0);
-        const records = await listScreenshots();
+        const [records, loadedCustomCategories] = await Promise.all([
+          listScreenshots(),
+          listCustomCategories(),
+        ]);
         if (!isCancelled) {
           setScreenshots(records);
+          setCustomCategories(loadedCustomCategories);
         }
       } catch (error) {
         if (!isCancelled) {
@@ -119,6 +175,11 @@ export function useScreenshotLibrary() {
       isCancelled = true;
     };
   }, []);
+
+  const allCategories = useMemo(
+    () => resolveAllCategories(customCategories),
+    [customCategories]
+  );
 
   const savedFileKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -363,41 +424,97 @@ export function useScreenshotLibrary() {
     []
   );
 
-  const categoryCounts = useMemo(() => {
-    let chat = 0;
-    let gaming = 0;
+  const addCustomCategory = useCallback(
+    async (rawName: string): Promise<CustomCategoryRecord> => {
+      const created = await createCustomCategory(rawName);
+      setCustomCategories((prev) =>
+        [...prev, created].sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        )
+      );
+      return created;
+    },
+    []
+  );
+
+  const removeCustomCategory = useCallback(
+    async (
+      categoryId: string,
+      options?: { reassignToCategoryId?: string | null }
+    ): Promise<void> => {
+      const result = await deleteCustomCategory(categoryId, options);
+      setCustomCategories((prev) =>
+        prev.filter((category) => category.id !== result.deletedCategoryId)
+      );
+      if (result.reassignedScreenshots.length > 0) {
+        const updateMap = new Map(
+          result.reassignedScreenshots.map((r) => [r.id, r])
+        );
+        setScreenshots((prev) =>
+          prev.map((item) => updateMap.get(item.id) ?? item)
+        );
+      }
+    },
+    []
+  );
+
+  const statsSummary = useMemo(() => {
+    const validIds = new Set(allCategories.map((c) => c.id));
+    const countsByCategory: Record<string, number> = {};
+    for (const category of allCategories) {
+      countsByCategory[category.id] = 0;
+    }
+
     let uncategorized = 0;
     let eligibleForAi = 0;
+    let reclassifiableAi = 0;
+    let outdatedAi = 0;
     let failedAi = 0;
+    let manuallyReviewedCount = 0;
 
     for (const item of screenshots) {
-      if (item.categoryId === CATEGORY_IDS.chat) {
-        chat += 1;
-      } else if (item.categoryId === CATEGORY_IDS.gaming) {
-        gaming += 1;
+      if (item.categoryId && validIds.has(item.categoryId)) {
+        countsByCategory[item.categoryId] =
+          (countsByCategory[item.categoryId] ?? 0) + 1;
       } else {
         uncategorized += 1;
       }
 
+      if (item.manuallyReviewed) {
+        manuallyReviewedCount += 1;
+      }
       if (isEligibleForAIClassification(item)) {
         eligibleForAi += 1;
+      }
+      if (isEligibleForBulkReclassification(item)) {
+        reclassifiableAi += 1;
+      }
+      if (isOutdatedAIClassification(item)) {
+        outdatedAi += 1;
       }
       if (item.classificationStatus === "failed") {
         failedAi += 1;
       }
     }
 
-    const populatedCategories = (chat > 0 ? 1 : 0) + (gaming > 0 ? 1 : 0);
+    let populatedCategories = 0;
+    for (const count of Object.values(countsByCategory)) {
+      if (count > 0) populatedCategories += 1;
+    }
 
     return {
-      chat,
-      gaming,
+      countsByCategory,
+      chat: countsByCategory[CATEGORY_IDS.chat] ?? 0,
+      gaming: countsByCategory[CATEGORY_IDS.gaming] ?? 0,
       uncategorized,
       populatedCategories,
       eligibleForAi,
+      reclassifiableAi,
+      outdatedAi,
       failedAi,
+      manuallyReviewedCount,
     };
-  }, [screenshots]);
+  }, [screenshots, allCategories]);
 
   const uploadSessions = useMemo(
     () => deriveUploadSessions(screenshots),
@@ -406,14 +523,20 @@ export function useScreenshotLibrary() {
 
   return {
     screenshots,
+    customCategories,
+    allCategories,
     uploadSessions,
+    countsByCategory: statsSummary.countsByCategory,
     totalCount: screenshots.length,
-    chatCount: categoryCounts.chat,
-    gamingCount: categoryCounts.gaming,
-    uncategorizedCount: categoryCounts.uncategorized,
-    populatedCategoryCount: categoryCounts.populatedCategories,
-    eligibleForAiCount: categoryCounts.eligibleForAi,
-    failedAiCount: categoryCounts.failedAi,
+    chatCount: statsSummary.chat,
+    gamingCount: statsSummary.gaming,
+    uncategorizedCount: statsSummary.uncategorized,
+    populatedCategoryCount: statsSummary.populatedCategories,
+    eligibleForAiCount: statsSummary.eligibleForAi,
+    reclassifiableAiCount: statsSummary.reclassifiableAi,
+    outdatedAiCount: statsSummary.outdatedAi,
+    failedAiCount: statsSummary.failedAi,
+    manuallyReviewedCount: statsSummary.manuallyReviewedCount,
     savedFileKeys,
     isLoading,
     storageError,
@@ -426,5 +549,7 @@ export function useScreenshotLibrary() {
     setManualCategoryBulk,
     deleteScreenshotById,
     deleteScreenshotsByIds,
+    addCustomCategory,
+    removeCustomCategory,
   };
 }

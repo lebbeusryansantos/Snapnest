@@ -5,13 +5,14 @@ import {
 } from "@/types/screenshot";
 
 export const SNAPNEST_DB_NAME = "snapnest-db";
-export const SNAPNEST_DB_VERSION = 3;
+export const SNAPNEST_DB_VERSION = 4;
 
 export const SNAPNEST_STORES = {
   screenshots: "screenshots",
   imageBlobs: "imageBlobs",
   thumbnails: "thumbnails",
   uploadSessions: "uploadSessions",
+  customCategories: "customCategories",
 } as const;
 
 export const SCREENSHOT_INDEXES = {
@@ -23,6 +24,10 @@ export const SCREENSHOT_INDEXES = {
 } as const;
 
 export const UPLOAD_SESSION_INDEXES = {
+  byCreatedAt: "by_createdAt",
+} as const;
+
+export const CUSTOM_CATEGORY_INDEXES = {
   byCreatedAt: "by_createdAt",
 } as const;
 
@@ -67,7 +72,7 @@ export function mapIndexedDBError(
   if (errorName === "ConstraintError") {
     return new StorageError(
       "DUPLICATE",
-      "This screenshot is already saved in your local library.",
+      "This item is already saved in your local library.",
       { cause: error }
     );
   }
@@ -81,6 +86,122 @@ export function mapIndexedDBError(
   }
 
   return new StorageError("UNKNOWN", fallbackMessage, { cause: error });
+}
+
+/**
+ * Pure schema upgrade handler separated so IndexedDB migrations (v1 -> v2 -> v3 -> v4)
+ * can be exercised directly in automated tests without changing runtime behavior.
+ */
+export function applySnapnestDBUpgrade(
+  db: IDBDatabase,
+  tx: IDBTransaction | null,
+  oldVersion: number
+): void {
+  // Version 1: core stores for metadata, original blobs, and thumbnails
+  let screenshotsStore: IDBObjectStore;
+  if (!db.objectStoreNames.contains(SNAPNEST_STORES.screenshots)) {
+    screenshotsStore = db.createObjectStore(SNAPNEST_STORES.screenshots, {
+      keyPath: "id",
+    });
+    screenshotsStore.createIndex(SCREENSHOT_INDEXES.byDateAdded, "dateAdded", {
+      unique: false,
+    });
+    screenshotsStore.createIndex(
+      SCREENSHOT_INDEXES.byCategoryId,
+      "categoryId",
+      { unique: false }
+    );
+    screenshotsStore.createIndex(SCREENSHOT_INDEXES.byFileKey, "fileKey", {
+      unique: true,
+    });
+  } else {
+    screenshotsStore = tx!.objectStore(SNAPNEST_STORES.screenshots);
+  }
+
+  if (!db.objectStoreNames.contains(SNAPNEST_STORES.imageBlobs)) {
+    const blobsStore = db.createObjectStore(SNAPNEST_STORES.imageBlobs, {
+      keyPath: "id",
+    });
+    blobsStore.createIndex(BLOB_INDEXES.byScreenshotId, "screenshotId", {
+      unique: true,
+    });
+  }
+
+  if (!db.objectStoreNames.contains(SNAPNEST_STORES.thumbnails)) {
+    const thumbnailsStore = db.createObjectStore(SNAPNEST_STORES.thumbnails, {
+      keyPath: "id",
+    });
+    thumbnailsStore.createIndex(BLOB_INDEXES.byScreenshotId, "screenshotId", {
+      unique: true,
+    });
+  }
+
+  // Version 2: non-destructive classification metadata index & in-place backfill
+  if (oldVersion < 2) {
+    if (
+      !screenshotsStore.indexNames.contains(
+        SCREENSHOT_INDEXES.byClassificationStatus
+      )
+    ) {
+      screenshotsStore.createIndex(
+        SCREENSHOT_INDEXES.byClassificationStatus,
+        "classificationStatus",
+        { unique: false }
+      );
+    }
+  }
+
+  // Version 3: non-destructive upload sessions store & index
+  if (oldVersion < 3) {
+    if (
+      !screenshotsStore.indexNames.contains(
+        SCREENSHOT_INDEXES.byUploadSessionId
+      )
+    ) {
+      screenshotsStore.createIndex(
+        SCREENSHOT_INDEXES.byUploadSessionId,
+        "uploadSessionId",
+        { unique: false }
+      );
+    }
+
+    if (!db.objectStoreNames.contains(SNAPNEST_STORES.uploadSessions)) {
+      const sessionsStore = db.createObjectStore(
+        SNAPNEST_STORES.uploadSessions,
+        { keyPath: "id" }
+      );
+      sessionsStore.createIndex(UPLOAD_SESSION_INDEXES.byCreatedAt, "createdAt", {
+        unique: false,
+      });
+    }
+  }
+
+  // Version 4: non-destructive custom categories store + Phase 06 field backfill
+  if (oldVersion < 4) {
+    if (!db.objectStoreNames.contains(SNAPNEST_STORES.customCategories)) {
+      const customStore = db.createObjectStore(
+        SNAPNEST_STORES.customCategories,
+        { keyPath: "id" }
+      );
+      customStore.createIndex(CUSTOM_CATEGORY_INDEXES.byCreatedAt, "createdAt", {
+        unique: false,
+      });
+    }
+  }
+
+  // Preserve all existing records, originals, thumbnails, upload sessions, and
+  // manual corrections while safely normalizing missing optional fields in-place.
+  if (oldVersion > 0 && oldVersion < SNAPNEST_DB_VERSION) {
+    const cursorRequest = screenshotsStore.openCursor();
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (!cursor) return;
+      const existing = cursor.value as ScreenshotRecord;
+      const migrated = normalizeScreenshotRecord(existing);
+      cursor.update(migrated);
+      cursor.continue();
+    };
+  }
 }
 
 export function openSnapnestDB(): Promise<IDBDatabase> {
@@ -119,107 +240,7 @@ export function openSnapnestDB(): Promise<IDBDatabase> {
 
     request.onupgradeneeded = (event) => {
       const openReq = event.target as IDBOpenDBRequest;
-      const db = openReq.result;
-      const tx = openReq.transaction;
-
-      // Version 1: core stores for metadata, original blobs, and thumbnails
-      let screenshotsStore: IDBObjectStore;
-      if (!db.objectStoreNames.contains(SNAPNEST_STORES.screenshots)) {
-        screenshotsStore = db.createObjectStore(SNAPNEST_STORES.screenshots, {
-          keyPath: "id",
-        });
-        screenshotsStore.createIndex(
-          SCREENSHOT_INDEXES.byDateAdded,
-          "dateAdded",
-          { unique: false }
-        );
-        screenshotsStore.createIndex(
-          SCREENSHOT_INDEXES.byCategoryId,
-          "categoryId",
-          { unique: false }
-        );
-        screenshotsStore.createIndex(SCREENSHOT_INDEXES.byFileKey, "fileKey", {
-          unique: true,
-        });
-      } else {
-        screenshotsStore = tx!.objectStore(SNAPNEST_STORES.screenshots);
-      }
-
-      if (!db.objectStoreNames.contains(SNAPNEST_STORES.imageBlobs)) {
-        const blobsStore = db.createObjectStore(SNAPNEST_STORES.imageBlobs, {
-          keyPath: "id",
-        });
-        blobsStore.createIndex(BLOB_INDEXES.byScreenshotId, "screenshotId", {
-          unique: true,
-        });
-      }
-
-      if (!db.objectStoreNames.contains(SNAPNEST_STORES.thumbnails)) {
-        const thumbnailsStore = db.createObjectStore(
-          SNAPNEST_STORES.thumbnails,
-          { keyPath: "id" }
-        );
-        thumbnailsStore.createIndex(
-          BLOB_INDEXES.byScreenshotId,
-          "screenshotId",
-          { unique: true }
-        );
-      }
-
-      // Version 2: non-destructive classification metadata index & in-place backfill
-      if (event.oldVersion < 2) {
-        if (
-          !screenshotsStore.indexNames.contains(
-            SCREENSHOT_INDEXES.byClassificationStatus
-          )
-        ) {
-          screenshotsStore.createIndex(
-            SCREENSHOT_INDEXES.byClassificationStatus,
-            "classificationStatus",
-            { unique: false }
-          );
-        }
-      }
-
-      // Version 3: non-destructive upload sessions store & index
-      if (event.oldVersion < 3) {
-        if (
-          !screenshotsStore.indexNames.contains(
-            SCREENSHOT_INDEXES.byUploadSessionId
-          )
-        ) {
-          screenshotsStore.createIndex(
-            SCREENSHOT_INDEXES.byUploadSessionId,
-            "uploadSessionId",
-            { unique: false }
-          );
-        }
-
-        if (!db.objectStoreNames.contains(SNAPNEST_STORES.uploadSessions)) {
-          const sessionsStore = db.createObjectStore(
-            SNAPNEST_STORES.uploadSessions,
-            { keyPath: "id" }
-          );
-          sessionsStore.createIndex(
-            UPLOAD_SESSION_INDEXES.byCreatedAt,
-            "createdAt",
-            { unique: false }
-          );
-        }
-      }
-
-      // Preserve all existing records and blobs while normalizing missing fields in-place
-      if (event.oldVersion > 0 && event.oldVersion < SNAPNEST_DB_VERSION) {
-        const cursorRequest = screenshotsStore.openCursor();
-        cursorRequest.onsuccess = () => {
-          const cursor = cursorRequest.result;
-          if (!cursor) return;
-          const existing = cursor.value as ScreenshotRecord;
-          const migrated = normalizeScreenshotRecord(existing);
-          cursor.update(migrated);
-          cursor.continue();
-        };
-      }
+      applySnapnestDBUpgrade(openReq.result, openReq.transaction, event.oldVersion);
     };
 
     request.onsuccess = () => {
