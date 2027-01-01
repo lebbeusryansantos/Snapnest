@@ -35,14 +35,20 @@ const ACCENT_STYLES: Record<
 
 interface CategoryCardProps {
   category: CategoryPreviewItem;
+  isSelected?: boolean;
+  onSelect?: () => void;
 }
 
-export function CategoryCard({ category }: CategoryCardProps) {
+export function CategoryCard({
+  category,
+  isSelected = false,
+  onSelect,
+}: CategoryCardProps) {
   const Icon = CATEGORY_ICONS[category.iconName];
   const accent = ACCENT_STYLES[category.accent];
 
-  return (
-    <article className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(28,32,38,0.03)]">
+  const cardBody = (
+    <>
       <div>
         <div className="flex items-start justify-between gap-3">
           <span
@@ -52,13 +58,15 @@ export function CategoryCard({ category }: CategoryCardProps) {
             <Icon className="h-5 w-5" />
           </span>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 rounded-full ${accent.dot}`}
-            />
-            {category.badgeLabel ?? "Preview"}
-          </span>
+          {category.badgeLabel && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${accent.dot}`}
+              />
+              {category.badgeLabel}
+            </span>
+          )}
         </div>
 
         <h3 className="mt-4 text-[15px] font-semibold text-ink leading-snug">
@@ -77,6 +85,29 @@ export function CategoryCard({ category }: CategoryCardProps) {
           {category.count === 1 ? "screenshot" : "screenshots"}
         </span>
       </div>
+    </>
+  );
+
+  if (onSelect) {
+    return (
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={isSelected}
+        className={`flex flex-col justify-between rounded-2xl border p-5 text-left transition-colors cursor-pointer shadow-[0_1px_2px_rgba(28,32,38,0.03)] ${
+          isSelected
+            ? "border-brand bg-brand-soft/35 ring-1 ring-brand/30"
+            : "border-line bg-surface hover:border-line-strong"
+        }`}
+      >
+        {cardBody}
+      </button>
+    );
+  }
+
+  return (
+    <article className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(28,32,38,0.03)]">
+      {cardBody}
     </article>
   );
 }

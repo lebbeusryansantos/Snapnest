@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { AIOrganizerBar } from "@/components/ai/AIOrganizerBar";
 import { CategoryCard } from "@/components/dashboard/CategoryCard";
 import { Header } from "@/components/dashboard/Header";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -10,7 +11,14 @@ import { ScreenshotGrid } from "@/components/gallery/ScreenshotGrid";
 import { ScreenshotPreview } from "@/components/gallery/ScreenshotPreview";
 import { SelectedFileList } from "@/components/upload/SelectedFileList";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
+import { useAIClassification } from "@/hooks/useAIClassification";
 import { useScreenshotLibrary } from "@/hooks/useScreenshotLibrary";
+import {
+  CATEGORY_IDS,
+  SCREENSHOT_CATEGORIES,
+  UNCATEGORIZED_CATEGORY,
+  type GalleryCategoryFilter,
+} from "@/lib/categories";
 import { validateSelectedFiles } from "@/lib/file-validation";
 import type { SaveBatchSummary, ScreenshotRecord } from "@/types/screenshot";
 import type {
@@ -20,40 +28,69 @@ import type {
   SelectedUploadFile,
 } from "@/types/upload";
 
-const PROPOSED_COLLECTION_COUNT = 3;
-
 export function DashboardClient() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadSectionRef = useRef<HTMLElement | null>(null);
+  const gallerySectionRef = useRef<HTMLElement | null>(null);
 
   const {
     screenshots,
     totalCount,
+    chatCount,
+    gamingCount,
     uncategorizedCount,
+    populatedCategoryCount,
+    eligibleForAiCount,
+    failedAiCount,
     savedFileKeys,
     isLoading,
     storageError,
     isSaving,
     saveProgress,
     reloadLibrary,
+    applyRecordUpdate,
     saveSelectedFiles,
+    setManualCategory,
     deleteScreenshotById,
   } = useScreenshotLibrary();
+
+  const {
+    modelStatus,
+    isClassifying,
+    batchProgress,
+    batchSummary,
+    aiError,
+    autoClassifyOnUpload,
+    setAutoClassifyOnUpload,
+    organizeEligible,
+    retryFailed,
+    classifyNewlySaved,
+    reclassifySingle,
+    cancelClassification,
+    dismissSummary,
+    dismissError,
+  } = useAIClassification({ onRecordUpdated: applyRecordUpdate });
 
   const [selectedFiles, setSelectedFiles] = useState<SelectedUploadFile[]>([]);
   const [rejectedFiles, setRejectedFiles] = useState<RejectedUploadFile[]>([]);
   const [savedDuplicateCount, setSavedDuplicateCount] = useState(0);
   const [batchDuplicateCount, setBatchDuplicateCount] = useState(0);
   const [saveSummary, setSaveSummary] = useState<SaveBatchSummary | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const [previewTarget, setPreviewTarget] = useState<ScreenshotRecord | null>(
-    null
-  );
+  const [activeFilter, setActiveFilter] =
+    useState<GalleryCategoryFilter>("all");
+  const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ScreenshotRecord | null>(
     null
   );
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const activePreviewScreenshot = useMemo(() => {
+    if (!previewTargetId) return null;
+    return screenshots.find((item) => item.id === previewTargetId) ?? null;
+  }, [screenshots, previewTargetId]);
 
   const stats: OverviewStatItem[] = useMemo(
     () => [
@@ -70,8 +107,8 @@ export function DashboardClient() {
       {
         id: "categories",
         label: "Categories",
-        value: PROPOSED_COLLECTION_COUNT,
-        hint: "Proposed collections · AI in Phase 03",
+        value: populatedCategoryCount,
+        hint: `of ${SCREENSHOT_CATEGORIES.length} active collections populated`,
         iconName: "categories",
       },
       {
@@ -79,46 +116,57 @@ export function DashboardClient() {
         label: "Uncategorized",
         value: uncategorizedCount,
         hint:
-          uncategorizedCount === 0
-            ? "Waiting to be sorted"
-            : "Ready for Phase 03 sorting",
+          totalCount === 0
+            ? "Waiting for screenshots"
+            : uncategorizedCount === 0
+              ? "Everything is organized"
+              : eligibleForAiCount > 0
+                ? `${eligibleForAiCount} ready for AI organization`
+                : "Uncertain or manually kept here",
         iconName: "uncategorized",
       },
     ],
-    [totalCount, uncategorizedCount]
+    [
+      totalCount,
+      populatedCategoryCount,
+      uncategorizedCount,
+      eligibleForAiCount,
+    ]
   );
 
-  const collections: CategoryPreviewItem[] = useMemo(
+  const collections: Array<
+    CategoryPreviewItem & { filterId: GalleryCategoryFilter }
+  > = useMemo(
     () => [
       {
-        id: "chat-conversations",
+        id: CATEGORY_IDS.chat,
+        filterId: CATEGORY_IDS.chat,
         name: "Chat Conversations",
         description: "Messages, DMs, and everyday chat threads.",
-        count: 0,
+        count: chatCount,
         accent: "blue",
         iconName: "chat",
-        badgeLabel: "Preview",
       },
       {
-        id: "gaming",
+        id: CATEGORY_IDS.gaming,
+        filterId: CATEGORY_IDS.gaming,
         name: "Gaming",
         description: "Match results, loadouts, and gameplay highlights.",
-        count: 0,
+        count: gamingCount,
         accent: "sage",
         iconName: "gaming",
-        badgeLabel: "Preview",
       },
       {
         id: "uncategorized",
-        name: "Uncategorized",
-        description: "Saved screenshots not yet assigned to a category.",
+        filterId: UNCATEGORIZED_CATEGORY.filterId,
+        name: UNCATEGORIZED_CATEGORY.name,
+        description: UNCATEGORIZED_CATEGORY.description,
         count: uncategorizedCount,
-        accent: "slate",
-        iconName: "uncategorized",
-        badgeLabel: "Active",
+        accent: UNCATEGORIZED_CATEGORY.accent,
+        iconName: UNCATEGORIZED_CATEGORY.iconName,
       },
     ],
-    [uncategorizedCount]
+    [chatCount, gamingCount, uncategorizedCount]
   );
 
   const handleTriggerUpload = useCallback(() => {
@@ -172,13 +220,47 @@ export function DashboardClient() {
     setSavedDuplicateCount(0);
     setBatchDuplicateCount(0);
     setSaveSummary(null);
+    setActionError(null);
 
-    const { summary, remainingFailedFiles } =
+    const { summary, remainingFailedFiles, newlySavedRecords } =
       await saveSelectedFiles(selectedFiles);
 
     setSelectedFiles(remainingFailedFiles);
     setSaveSummary(summary);
-  }, [selectedFiles, isSaving, saveSelectedFiles]);
+
+    // Original image save is always independent of AI availability.
+    // Only auto-classify if the user explicitly opted in AND the model is already loaded.
+    if (newlySavedRecords.length > 0) {
+      void classifyNewlySaved(newlySavedRecords);
+    }
+  }, [selectedFiles, isSaving, saveSelectedFiles, classifyNewlySaved]);
+
+  const handleSelectCollectionCard = useCallback(
+    (filterId: GalleryCategoryFilter) => {
+      setActiveFilter((current) => (current === filterId ? "all" : filterId));
+      gallerySectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    },
+    []
+  );
+
+  const handleManualCategoryChange = useCallback(
+    async (screenshotId: string, categoryId: string | null) => {
+      setActionError(null);
+      try {
+        await setManualCategory(screenshotId, categoryId);
+      } catch (error) {
+        setActionError(
+          error instanceof Error
+            ? error.message
+            : "Could not save your manual category change."
+        );
+      }
+    },
+    [setManualCategory]
+  );
 
   const handleRequestDelete = useCallback((screenshot: ScreenshotRecord) => {
     setDeleteError(null);
@@ -201,8 +283,8 @@ export function DashboardClient() {
       const deletedId = deleteTarget.id;
       await deleteScreenshotById(deletedId);
       setDeleteTarget(null);
-      setPreviewTarget((current) =>
-        current && current.id === deletedId ? null : current
+      setPreviewTargetId((currentId) =>
+        currentId === deletedId ? null : currentId
       );
     } catch (error) {
       setDeleteError(
@@ -219,8 +301,8 @@ export function DashboardClient() {
     <div className="space-y-8">
       <Header onUploadClick={handleTriggerUpload} />
 
-      {/* Storage error banner if IndexedDB fails */}
-      {storageError && (
+      {/* Storage or manual-action error banner */}
+      {(storageError || actionError) && (
         <div
           id="storage-error-banner"
           role="alert"
@@ -231,11 +313,14 @@ export function DashboardClient() {
               className="h-4 w-4 shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <p className="min-w-0">{storageError}</p>
+            <p className="min-w-0">{storageError ?? actionError}</p>
           </div>
           <button
             type="button"
-            onClick={() => void reloadLibrary()}
+            onClick={() => {
+              setActionError(null);
+              void reloadLibrary();
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-warn-border bg-surface px-3 py-1.5 text-xs font-medium text-warn-ink hover:bg-warn-soft transition-colors cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -264,8 +349,31 @@ export function DashboardClient() {
         </div>
       </section>
 
-      {/* Proposed category cards + live Uncategorized count */}
-      <section aria-labelledby="collections-heading">
+      {/* Local AI organizer */}
+      <AIOrganizerBar
+        modelStatus={modelStatus}
+        isClassifying={isClassifying}
+        batchProgress={batchProgress}
+        batchSummary={batchSummary}
+        aiError={aiError}
+        eligibleCount={eligibleForAiCount}
+        failedCount={failedAiCount}
+        totalCount={totalCount}
+        autoClassifyOnUpload={autoClassifyOnUpload}
+        onToggleAutoClassify={setAutoClassifyOnUpload}
+        onOrganizeClick={() => void organizeEligible(screenshots)}
+        onRetryFailedClick={() => void retryFailed(screenshots)}
+        onCancelClick={cancelClassification}
+        onDismissSummary={dismissSummary}
+        onDismissError={dismissError}
+      />
+
+      {/* Functional collections (clickable filters) */}
+      <section
+        id="collections-section"
+        aria-labelledby="collections-heading"
+        className="scroll-mt-20"
+      >
         <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
           <h2
             id="collections-heading"
@@ -274,13 +382,17 @@ export function DashboardClient() {
             Your Collections
           </h2>
           <p className="text-xs text-ink-muted">
-            Newly saved screenshots stay Uncategorized until AI sorting arrives
-            in Phase 03
+            Click a collection to filter your screenshots below
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {collections.map((category) => (
-            <CategoryCard key={category.id} category={category} />
+            <CategoryCard
+              key={category.id}
+              category={category}
+              isSelected={activeFilter === category.filterId}
+              onSelect={() => handleSelectCollectionCard(category.filterId)}
+            />
           ))}
         </div>
       </section>
@@ -326,8 +438,9 @@ export function DashboardClient() {
         />
       </section>
 
-      {/* Recent uploads / saved screenshot gallery */}
+      {/* Saved screenshot gallery with category filters and manual controls */}
       <section
+        ref={gallerySectionRef}
         id="screenshot-gallery"
         aria-labelledby="recent-uploads-heading"
         className="scroll-mt-20"
@@ -337,7 +450,7 @@ export function DashboardClient() {
             id="recent-uploads-heading"
             className="text-sm font-semibold text-ink"
           >
-            Recent Uploads
+            Screenshot Library
           </h2>
           <span className="text-xs text-ink-muted">
             {totalCount === 0
@@ -350,19 +463,41 @@ export function DashboardClient() {
 
         <ScreenshotGrid
           screenshots={screenshots}
+          activeFilter={activeFilter}
+          onFilterChange={setActiveFilter}
+          counts={{
+            all: totalCount,
+            chat: chatCount,
+            gaming: gamingCount,
+            uncategorized: uncategorizedCount,
+          }}
           stagedCount={selectedFiles.length}
           isLoading={isLoading}
+          isAiBusy={isClassifying}
           onUploadClick={handleTriggerUpload}
-          onPreview={setPreviewTarget}
+          onPreview={(record) => setPreviewTargetId(record.id)}
           onRequestDelete={handleRequestDelete}
+          onManualCategoryChange={(id, catId) =>
+            void handleManualCategoryChange(id, catId)
+          }
+          onRetrySingle={(record) =>
+            void reclassifySingle(record, { allowManualOverride: false })
+          }
         />
       </section>
 
       {/* Full-resolution preview modal */}
       <ScreenshotPreview
-        screenshot={previewTarget}
-        onClose={() => setPreviewTarget(null)}
+        screenshot={activePreviewScreenshot}
+        isAiBusy={isClassifying}
+        onClose={() => setPreviewTargetId(null)}
         onRequestDelete={handleRequestDelete}
+        onManualCategoryChange={(id, catId) =>
+          void handleManualCategoryChange(id, catId)
+        }
+        onReclassifySingle={(record, options) =>
+          void reclassifySingle(record, options)
+        }
       />
 
       {/* Delete confirmation modal */}

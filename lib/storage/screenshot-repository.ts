@@ -8,7 +8,10 @@ import {
 } from "@/lib/storage/db";
 import type { ThumbnailGenerationResult } from "@/lib/storage/thumbnails";
 import {
+  normalizeScreenshotRecord,
   StorageError,
+  type ClassificationSource,
+  type ClassificationStatus,
   type ImageBlobRecord,
   type ScreenshotRecord,
   type ThumbnailRecord,
@@ -59,6 +62,13 @@ export async function saveScreenshot({
     width: thumbnailResult.originalWidth,
     height: thumbnailResult.originalHeight,
     thumbnailError: thumbnailResult.error,
+    classificationStatus: "pending",
+    classificationSource: null,
+    classificationScore: null,
+    classificationModel: null,
+    classifiedAt: null,
+    manuallyReviewed: false,
+    classificationError: null,
   };
 
   const imageBlobRecord: ImageBlobRecord = {
@@ -155,7 +165,8 @@ export async function saveScreenshot({
 }
 
 /**
- * Retrieves screenshot metadata records only (newest first).
+ * Retrieves screenshot metadata records only (newest first), safely normalized
+ * for backwards compatibility with Phase 02 records.
  * Never loads full-resolution image blobs or thumbnails into memory.
  */
 export async function listScreenshots(): Promise<ScreenshotRecord[]> {
@@ -180,11 +191,219 @@ export async function listScreenshots(): Promise<ScreenshotRecord[]> {
       transaction.onabort = () => reject(transaction.error);
     });
 
-    return records.sort((a, b) => b.dateAdded - a.dateAdded);
+    return records
+      .map(normalizeScreenshotRecord)
+      .sort((a, b) => b.dateAdded - a.dateAdded);
   } catch (error) {
     throw mapIndexedDBError(
       error,
       "Could not read your saved screenshots from local storage."
+    );
+  }
+}
+
+export interface ClassificationUpdatePatch {
+  categoryId?: string | null;
+  classificationStatus: ClassificationStatus;
+  classificationSource?: ClassificationSource | null;
+  classificationScore?: number | null;
+  classificationModel?: string | null;
+  classifiedAt?: number | null;
+  manuallyReviewed?: boolean;
+  classificationError?: string | null;
+}
+
+export interface ClassificationUpdateOptions {
+  /**
+   * Must be explicitly true to allow an AI update to overwrite a screenshot
+   * that was already manually reviewed by the user.
+   */
+  allowManualOverride?: boolean;
+}
+
+/**
+ * Atomically updates a screenshot's classification metadata in IndexedDB.
+ * Enforces manual-review protection so AI batches never silently overwrite
+ * user category decisions.
+ */
+export async function updateScreenshotClassification(
+  screenshotId: string,
+  patch: ClassificationUpdatePatch,
+  options?: ClassificationUpdateOptions
+): Promise<ScreenshotRecord> {
+  const db = await openSnapnestDB();
+
+  try {
+    return await new Promise<ScreenshotRecord>((resolve, reject) => {
+      const transaction = db.transaction(
+        SNAPNEST_STORES.screenshots,
+        "readwrite"
+      );
+      const store = transaction.objectStore(SNAPNEST_STORES.screenshots);
+      let updatedRecord: ScreenshotRecord | null = null;
+      let customAbortError: StorageError | null = null;
+
+      transaction.oncomplete = () => {
+        if (updatedRecord) {
+          resolve(updatedRecord);
+        }
+      };
+      transaction.onerror = () => {
+        if (!customAbortError) {
+          reject(transaction.error);
+        }
+      };
+      transaction.onabort = () => {
+        if (customAbortError) {
+          reject(customAbortError);
+          return;
+        }
+        reject(
+          transaction.error ??
+            new StorageError(
+              "TRANSACTION_FAILED",
+              "The classification update was aborted."
+            )
+        );
+      };
+
+      const getRequest = store.get(screenshotId);
+      getRequest.onsuccess = () => {
+        const rawExisting = getRequest.result as ScreenshotRecord | undefined;
+        if (!rawExisting) {
+          customAbortError = new StorageError(
+            "NOT_FOUND",
+            "Screenshot record was not found in local storage."
+          );
+          transaction.abort();
+          return;
+        }
+
+        const existing = normalizeScreenshotRecord(rawExisting);
+        const isAiAttempt = patch.classificationSource === "ai";
+
+        if (
+          existing.manuallyReviewed &&
+          isAiAttempt &&
+          !options?.allowManualOverride
+        ) {
+          customAbortError = new StorageError(
+            "MANUAL_PROTECTED",
+            "This screenshot was manually categorized and is protected from automatic AI overwrites."
+          );
+          transaction.abort();
+          return;
+        }
+
+        updatedRecord = {
+          ...existing,
+          categoryId:
+            patch.categoryId !== undefined
+              ? patch.categoryId
+              : existing.categoryId,
+          classificationStatus: patch.classificationStatus,
+          classificationSource:
+            patch.classificationSource !== undefined
+              ? patch.classificationSource
+              : existing.classificationSource,
+          classificationScore:
+            patch.classificationScore !== undefined
+              ? patch.classificationScore
+              : existing.classificationScore,
+          classificationModel:
+            patch.classificationModel !== undefined
+              ? patch.classificationModel
+              : existing.classificationModel,
+          classifiedAt:
+            patch.classifiedAt !== undefined
+              ? patch.classifiedAt
+              : existing.classifiedAt,
+          manuallyReviewed:
+            patch.manuallyReviewed !== undefined
+              ? patch.manuallyReviewed
+              : existing.manuallyReviewed,
+          classificationError:
+            patch.classificationError !== undefined
+              ? patch.classificationError
+              : existing.classificationError,
+        };
+
+        store.put(updatedRecord);
+      };
+
+      getRequest.onerror = () => reject(getRequest.error);
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not update this screenshot's category in local storage."
+    );
+  }
+}
+
+/**
+ * Saves an explicit manual category assignment by the user, protecting the
+ * screenshot from being overwritten by future automatic AI batches.
+ */
+export async function setManualScreenshotCategory(
+  screenshotId: string,
+  categoryId: string | null
+): Promise<ScreenshotRecord> {
+  return updateScreenshotClassification(
+    screenshotId,
+    {
+      categoryId,
+      classificationStatus: "completed",
+      classificationSource: "manual",
+      classificationScore: null,
+      classifiedAt: Date.now(),
+      manuallyReviewed: true,
+      classificationError: null,
+    },
+    { allowManualOverride: true }
+  );
+}
+
+/**
+ * Recovers any records left in `"processing"` if the browser tab was closed
+ * mid-batch, returning them safely to `"pending"` so they can be classified.
+ */
+export async function resetStuckProcessingScreenshots(): Promise<number> {
+  const db = await openSnapnestDB();
+
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      const transaction = db.transaction(
+        SNAPNEST_STORES.screenshots,
+        "readwrite"
+      );
+      const store = transaction.objectStore(SNAPNEST_STORES.screenshots);
+      let resetCount = 0;
+
+      transaction.oncomplete = () => resolve(resetCount);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+
+      const index = store.index(SCREENSHOT_INDEXES.byClassificationStatus);
+      const cursorReq = index.openCursor(IDBKeyRange.only("processing"));
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) return;
+        const record = normalizeScreenshotRecord(
+          cursor.value as ScreenshotRecord
+        );
+        cursor.update({
+          ...record,
+          classificationStatus: "pending",
+        });
+        resetCount += 1;
+        cursor.continue();
+      };
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not reset interrupted classification states."
     );
   }
 }

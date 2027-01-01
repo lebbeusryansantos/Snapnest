@@ -1,3 +1,12 @@
+export type ClassificationStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed"
+  | "skipped";
+
+export type ClassificationSource = "ai" | "manual";
+
 export interface ScreenshotRecord {
   id: string;
   name: string;
@@ -11,6 +20,14 @@ export interface ScreenshotRecord {
   width?: number;
   height?: number;
   thumbnailError?: string;
+  // Phase 03 classification metadata (optional on legacy Phase 02 records before normalization)
+  classificationStatus?: ClassificationStatus;
+  classificationSource?: ClassificationSource | null;
+  classificationScore?: number | null;
+  classificationModel?: string | null;
+  classifiedAt?: number | null;
+  manuallyReviewed?: boolean;
+  classificationError?: string | null;
 }
 
 export interface ImageBlobRecord {
@@ -36,6 +53,7 @@ export type StorageErrorCode =
   | "TRANSACTION_FAILED"
   | "DUPLICATE"
   | "NOT_FOUND"
+  | "MANUAL_PROTECTED"
   | "UNKNOWN";
 
 export class StorageError extends Error {
@@ -70,4 +88,61 @@ export interface SaveBatchSummary {
   thumbnailFallbacks: number;
   failures: SaveBatchFailure[];
   quotaExceeded: boolean;
+}
+
+export type AIExecutionBackend = "webgpu" | "wasm";
+
+export type AIModelStatus =
+  | "idle"
+  | "preparing"
+  | "downloading"
+  | "loading"
+  | "ready"
+  | "error";
+
+export interface ClassificationBatchProgress {
+  total: number;
+  processed: number;
+  classified: number;
+  uncertain: number;
+  failed: number;
+  remaining: number;
+  currentFileName: string | null;
+  cancelling: boolean;
+}
+
+export interface ClassificationBatchSummary {
+  total: number;
+  processed: number;
+  classified: number;
+  uncertain: number;
+  failed: number;
+  cancelled: boolean;
+  averageInferenceMs: number | null;
+}
+
+/**
+ * Safely normalizes Phase 02 or Phase 03 records so callers always observe
+ * consistent classification metadata without mutating stored blobs.
+ */
+export function normalizeScreenshotRecord(
+  record: ScreenshotRecord
+): ScreenshotRecord {
+  const manuallyReviewed = Boolean(record.manuallyReviewed);
+  const classificationSource =
+    record.classificationSource ?? (manuallyReviewed ? "manual" : null);
+  const classificationStatus: ClassificationStatus =
+    record.classificationStatus ??
+    (record.categoryId !== null || manuallyReviewed ? "completed" : "pending");
+
+  return {
+    ...record,
+    classificationStatus,
+    classificationSource,
+    classificationScore: record.classificationScore ?? null,
+    classificationModel: record.classificationModel ?? null,
+    classifiedAt: record.classifiedAt ?? null,
+    manuallyReviewed,
+    classificationError: record.classificationError ?? null,
+  };
 }

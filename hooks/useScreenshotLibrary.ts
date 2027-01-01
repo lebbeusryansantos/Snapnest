@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CATEGORY_IDS } from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
 import {
   deleteScreenshot,
   listScreenshots,
+  resetStuckProcessingScreenshots,
   saveScreenshot,
+  setManualScreenshotCategory,
 } from "@/lib/storage/screenshot-repository";
 import { generateThumbnail } from "@/lib/storage/thumbnails";
 import {
@@ -26,6 +29,22 @@ function yieldToMainThread(): Promise<void> {
 export interface SaveBatchOutcome {
   summary: SaveBatchSummary;
   remainingFailedFiles: SelectedUploadFile[];
+  newlySavedRecords: ScreenshotRecord[];
+}
+
+export function isEligibleForAIClassification(
+  record: ScreenshotRecord
+): boolean {
+  if (record.manuallyReviewed) {
+    return false;
+  }
+  if (
+    record.classificationStatus === "pending" ||
+    record.classificationStatus === "failed"
+  ) {
+    return true;
+  }
+  return record.categoryId === null && record.classificationSource === null;
 }
 
 export function useScreenshotLibrary() {
@@ -42,6 +61,7 @@ export function useScreenshotLibrary() {
     setStorageError(null);
 
     try {
+      await resetStuckProcessingScreenshots().catch(() => 0);
       const records = await listScreenshots();
       setScreenshots(records);
     } catch (error) {
@@ -60,6 +80,7 @@ export function useScreenshotLibrary() {
 
     async function initializeLibrary() {
       try {
+        await resetStuckProcessingScreenshots().catch(() => 0);
         const records = await listScreenshots();
         if (!isCancelled) {
           setScreenshots(records);
@@ -101,6 +122,12 @@ export function useScreenshotLibrary() {
     return keys;
   }, [screenshots]);
 
+  const applyRecordUpdate = useCallback((updated: ScreenshotRecord) => {
+    setScreenshots((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+  }, []);
+
   const saveSelectedFiles = useCallback(
     async (files: SelectedUploadFile[]): Promise<SaveBatchOutcome> => {
       if (files.length === 0) {
@@ -115,6 +142,7 @@ export function useScreenshotLibrary() {
             quotaExceeded: false,
           },
           remainingFailedFiles: [],
+          newlySavedRecords: [],
         };
       }
 
@@ -250,9 +278,25 @@ export function useScreenshotLibrary() {
           quotaExceeded,
         },
         remainingFailedFiles,
+        newlySavedRecords,
       };
     },
     [savedFileKeys]
+  );
+
+  const setManualCategory = useCallback(
+    async (
+      screenshotId: string,
+      categoryId: string | null
+    ): Promise<ScreenshotRecord> => {
+      const updated = await setManualScreenshotCategory(
+        screenshotId,
+        categoryId
+      );
+      applyRecordUpdate(updated);
+      return updated;
+    },
+    [applyRecordUpdate]
   );
 
   const deleteScreenshotById = useCallback(
@@ -263,22 +307,60 @@ export function useScreenshotLibrary() {
     []
   );
 
-  const uncategorizedCount = useMemo(
-    () => screenshots.filter((item) => item.categoryId === null).length,
-    [screenshots]
-  );
+  const categoryCounts = useMemo(() => {
+    let chat = 0;
+    let gaming = 0;
+    let uncategorized = 0;
+    let eligibleForAi = 0;
+    let failedAi = 0;
+
+    for (const item of screenshots) {
+      if (item.categoryId === CATEGORY_IDS.chat) {
+        chat += 1;
+      } else if (item.categoryId === CATEGORY_IDS.gaming) {
+        gaming += 1;
+      } else {
+        uncategorized += 1;
+      }
+
+      if (isEligibleForAIClassification(item)) {
+        eligibleForAi += 1;
+      }
+      if (item.classificationStatus === "failed") {
+        failedAi += 1;
+      }
+    }
+
+    const populatedCategories = (chat > 0 ? 1 : 0) + (gaming > 0 ? 1 : 0);
+
+    return {
+      chat,
+      gaming,
+      uncategorized,
+      populatedCategories,
+      eligibleForAi,
+      failedAi,
+    };
+  }, [screenshots]);
 
   return {
     screenshots,
     totalCount: screenshots.length,
-    uncategorizedCount,
+    chatCount: categoryCounts.chat,
+    gamingCount: categoryCounts.gaming,
+    uncategorizedCount: categoryCounts.uncategorized,
+    populatedCategoryCount: categoryCounts.populatedCategories,
+    eligibleForAiCount: categoryCounts.eligibleForAi,
+    failedAiCount: categoryCounts.failedAi,
     savedFileKeys,
     isLoading,
     storageError,
     isSaving,
     saveProgress,
     reloadLibrary: loadLibrary,
+    applyRecordUpdate,
     saveSelectedFiles,
+    setManualCategory,
     deleteScreenshotById,
   };
 }

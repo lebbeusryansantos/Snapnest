@@ -1,31 +1,61 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Calendar, HardDrive, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar,
+  HardDrive,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { getCategoryLabel, SCREENSHOT_CATEGORIES } from "@/lib/categories";
 import { formatDateAdded, formatFileSize } from "@/lib/file-validation";
 import { getOriginalImageBlob } from "@/lib/storage/screenshot-repository";
 import type { ScreenshotRecord } from "@/types/screenshot";
 
 interface ScreenshotPreviewProps {
   screenshot: ScreenshotRecord | null;
+  isAiBusy: boolean;
   onClose: () => void;
   onRequestDelete: (screenshot: ScreenshotRecord) => void;
+  onManualCategoryChange: (
+    screenshotId: string,
+    categoryId: string | null
+  ) => void;
+  onReclassifySingle: (
+    screenshot: ScreenshotRecord,
+    options?: { allowManualOverride?: boolean }
+  ) => void;
 }
 
 interface ScreenshotPreviewModalProps {
   screenshot: ScreenshotRecord;
+  isAiBusy: boolean;
   onClose: () => void;
   onRequestDelete: (screenshot: ScreenshotRecord) => void;
+  onManualCategoryChange: (
+    screenshotId: string,
+    categoryId: string | null
+  ) => void;
+  onReclassifySingle: (
+    screenshot: ScreenshotRecord,
+    options?: { allowManualOverride?: boolean }
+  ) => void;
 }
 
 function ScreenshotPreviewModal({
   screenshot,
+  isAiBusy,
   onClose,
   onRequestDelete,
+  onManualCategoryChange,
+  onReclassifySingle,
 }: ScreenshotPreviewModalProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmOverrideOpen, setConfirmOverrideOpen] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -88,6 +118,23 @@ function ScreenshotPreviewModal({
     };
   }, [screenshot.id]);
 
+  const categoryLabel = getCategoryLabel(screenshot.categoryId);
+  const sourceDescription = screenshot.manuallyReviewed
+    ? "Manually categorized (protected)"
+    : screenshot.classificationSource === "ai"
+      ? "Classified locally by AI"
+      : screenshot.classificationStatus === "failed"
+        ? "Classification failed"
+        : "Awaiting AI classification";
+
+  function handleReclassifyClick() {
+    if (screenshot.manuallyReviewed) {
+      setConfirmOverrideOpen(true);
+      return;
+    }
+    onReclassifySingle(screenshot, { allowManualOverride: false });
+  }
+
   return (
     <div
       id="screenshot-preview-modal"
@@ -106,7 +153,7 @@ function ScreenshotPreviewModal({
       {/* Modal panel */}
       <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
             <h2
               id="preview-modal-title"
@@ -116,11 +163,46 @@ function ScreenshotPreviewModal({
               {screenshot.name}
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Original full-resolution preview · Uncategorized
+              {categoryLabel} · {sourceDescription}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label htmlFor="preview-category-select" className="sr-only">
+              Change screenshot category
+            </label>
+            <select
+              id="preview-category-select"
+              value={screenshot.categoryId ?? "uncategorized"}
+              onChange={(event) => {
+                const value = event.target.value;
+                setConfirmOverrideOpen(false);
+                onManualCategoryChange(
+                  screenshot.id,
+                  value === "uncategorized" ? null : value
+                );
+              }}
+              className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink cursor-pointer"
+            >
+              <option value="uncategorized">Uncategorized</option>
+              {SCREENSHOT_CATEGORIES.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              id="preview-reclassify-button"
+              disabled={isAiBusy}
+              onClick={handleReclassifyClick}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span className="hidden sm:inline">Re-run AI</span>
+            </button>
+
             <button
               type="button"
               id="preview-delete-button"
@@ -142,6 +224,41 @@ function ScreenshotPreviewModal({
             </button>
           </div>
         </div>
+
+        {/* Deliberate confirmation before overriding a manual classification */}
+        {confirmOverrideOpen && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-warn-border bg-warn-soft px-4 py-2.5 sm:px-5 text-xs text-warn-ink"
+          >
+            <p>
+              You manually categorized this screenshot. Let AI analyze and
+              replace your manual choice?
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmOverrideOpen(false)}
+                className="rounded-lg border border-warn-border bg-surface px-2.5 py-1 font-medium text-ink hover:bg-subtle cursor-pointer"
+              >
+                Keep manual
+              </button>
+              <button
+                type="button"
+                id="confirm-ai-override-button"
+                onClick={() => {
+                  setConfirmOverrideOpen(false);
+                  onReclassifySingle(screenshot, {
+                    allowManualOverride: true,
+                  });
+                }}
+                className="rounded-lg bg-warn-ink px-2.5 py-1 font-medium text-white hover:opacity-90 cursor-pointer"
+              >
+                Re-run AI
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Image viewport */}
         <div className="flex-1 overflow-auto bg-canvas p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
@@ -209,8 +326,11 @@ function ScreenshotPreviewModal({
 
 export function ScreenshotPreview({
   screenshot,
+  isAiBusy,
   onClose,
   onRequestDelete,
+  onManualCategoryChange,
+  onReclassifySingle,
 }: ScreenshotPreviewProps) {
   if (!screenshot) {
     return null;
@@ -220,8 +340,11 @@ export function ScreenshotPreview({
     <ScreenshotPreviewModal
       key={screenshot.id}
       screenshot={screenshot}
+      isAiBusy={isAiBusy}
       onClose={onClose}
       onRequestDelete={onRequestDelete}
+      onManualCategoryChange={onManualCategoryChange}
+      onReclassifySingle={onReclassifySingle}
     />
   );
 }

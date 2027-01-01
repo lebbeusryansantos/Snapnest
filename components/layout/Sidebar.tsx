@@ -37,15 +37,14 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: "categories",
     label: "Categories",
     icon: Folders,
-    upcoming: true,
-    phaseHint: "Coming in Phase 03",
+    href: "#collections-section",
   },
   {
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
     upcoming: true,
-    phaseHint: "Filtering arrives in Phase 04",
+    phaseHint: "Dedicated view arrives in Phase 04",
   },
 ];
 
@@ -197,11 +196,11 @@ export function Sidebar({
             <span>Local-first &amp; private</span>
           </div>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
-            Stored locally in this browser. Not synced between devices or a
-            permanent backup.
+            Screenshots stay in this browser. Local AI downloads CLIP weights on
+            first use and runs offline afterward.
           </p>
           <p className="mt-2 text-[11px] font-medium text-ink-muted">
-            Phase 02 · Local Library
+            Phase 03 · Local AI
           </p>
         </div>
       </div>

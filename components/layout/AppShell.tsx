@@ -37,13 +37,13 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     id: "categories",
     label: "Categories",
     icon: Folders,
-    phaseHint: "Coming in Phase 03",
+    href: "#collections-section",
   },
   {
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
-    phaseHint: "Filtering arrives in Phase 04",
+    phaseHint: "Dedicated view arrives in Phase 04",
   },
   {
     id: "settings",

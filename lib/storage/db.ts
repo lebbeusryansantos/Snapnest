@@ -1,7 +1,11 @@
-import { StorageError } from "@/types/screenshot";
+import {
+  normalizeScreenshotRecord,
+  StorageError,
+  type ScreenshotRecord,
+} from "@/types/screenshot";
 
 export const SNAPNEST_DB_NAME = "snapnest-db";
-export const SNAPNEST_DB_VERSION = 1;
+export const SNAPNEST_DB_VERSION = 2;
 
 export const SNAPNEST_STORES = {
   screenshots: "screenshots",
@@ -13,6 +17,7 @@ export const SCREENSHOT_INDEXES = {
   byDateAdded: "by_dateAdded",
   byCategoryId: "by_categoryId",
   byFileKey: "by_fileKey",
+  byClassificationStatus: "by_classificationStatus",
 } as const;
 
 export const BLOB_INDEXES = {
@@ -107,13 +112,16 @@ export function openSnapnestDB(): Promise<IDBDatabase> {
     }
 
     request.onupgradeneeded = (event) => {
-      const db = (event.target as IDBOpenDBRequest).result;
+      const openReq = event.target as IDBOpenDBRequest;
+      const db = openReq.result;
+      const tx = openReq.transaction;
 
+      // Version 1: core stores for metadata, original blobs, and thumbnails
+      let screenshotsStore: IDBObjectStore;
       if (!db.objectStoreNames.contains(SNAPNEST_STORES.screenshots)) {
-        const screenshotsStore = db.createObjectStore(
-          SNAPNEST_STORES.screenshots,
-          { keyPath: "id" }
-        );
+        screenshotsStore = db.createObjectStore(SNAPNEST_STORES.screenshots, {
+          keyPath: "id",
+        });
         screenshotsStore.createIndex(
           SCREENSHOT_INDEXES.byDateAdded,
           "dateAdded",
@@ -127,6 +135,8 @@ export function openSnapnestDB(): Promise<IDBDatabase> {
         screenshotsStore.createIndex(SCREENSHOT_INDEXES.byFileKey, "fileKey", {
           unique: true,
         });
+      } else {
+        screenshotsStore = tx!.objectStore(SNAPNEST_STORES.screenshots);
       }
 
       if (!db.objectStoreNames.contains(SNAPNEST_STORES.imageBlobs)) {
@@ -148,6 +158,34 @@ export function openSnapnestDB(): Promise<IDBDatabase> {
           "screenshotId",
           { unique: true }
         );
+      }
+
+      // Version 2: non-destructive classification metadata index & in-place backfill
+      if (event.oldVersion < 2) {
+        if (
+          !screenshotsStore.indexNames.contains(
+            SCREENSHOT_INDEXES.byClassificationStatus
+          )
+        ) {
+          screenshotsStore.createIndex(
+            SCREENSHOT_INDEXES.byClassificationStatus,
+            "classificationStatus",
+            { unique: false }
+          );
+        }
+
+        // Preserve all existing Phase 02 records and blobs while adding Phase 03 defaults
+        if (event.oldVersion > 0) {
+          const cursorRequest = screenshotsStore.openCursor();
+          cursorRequest.onsuccess = () => {
+            const cursor = cursorRequest.result;
+            if (!cursor) return;
+            const existing = cursor.value as ScreenshotRecord;
+            const migrated = normalizeScreenshotRecord(existing);
+            cursor.update(migrated);
+            cursor.continue();
+          };
+        }
       }
     };
 
