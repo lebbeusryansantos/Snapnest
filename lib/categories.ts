@@ -1,4 +1,4 @@
-import type { CustomCategoryRecord } from "@/types/screenshot";
+import type { CustomCategoryRecord, ScreenshotRecord } from "@/types/screenshot";
 import type { CategoryAccent, CategoryIconName } from "@/types/upload";
 
 export const CATEGORY_IDS = {
@@ -325,6 +325,58 @@ export interface ClassificationThresholdConfig {
 }
 
 export const AI_TAXONOMY_VERSION = "v2-13cat";
+
+/**
+ * Eligible for initial / pending AI organization: never touches manually
+ * reviewed screenshots.
+ */
+export function isEligibleForAIClassification(
+  record: ScreenshotRecord
+): boolean {
+  if (record.manuallyReviewed) {
+    return false;
+  }
+  if (
+    record.classificationStatus === "pending" ||
+    record.classificationStatus === "failed"
+  ) {
+    return true;
+  }
+  return record.categoryId === null && record.classificationSource === null;
+}
+
+/**
+ * Eligible for explicit bulk AI reclassification (e.g., after upgrading to the
+ * expanded 13-category taxonomy): targets AI-classified, pending, or failed
+ * screenshots while strictly excluding all manually reviewed records.
+ */
+export function isEligibleForBulkReclassification(
+  record: ScreenshotRecord
+): boolean {
+  if (record.manuallyReviewed) {
+    return false;
+  }
+  if (record.classificationSource === "manual") {
+    return false;
+  }
+  return (
+    record.classificationSource === "ai" ||
+    record.classificationStatus === "pending" ||
+    record.classificationStatus === "failed" ||
+    (record.categoryId === null && record.classificationSource === null)
+  );
+}
+
+/**
+ * Returns true if the screenshot was previously classified by AI under an older
+ * taxonomy version (such as the original 2-category Chat/Gaming classifier).
+ */
+export function isOutdatedAIClassification(record: ScreenshotRecord): boolean {
+  if (record.manuallyReviewed || record.classificationSource !== "ai") {
+    return false;
+  }
+  return record.classificationTaxonomyVersion !== AI_TAXONOMY_VERSION;
+}
 
 export const AI_MODEL_CONFIG = {
   modelId: "Xenova/clip-vit-base-patch32",

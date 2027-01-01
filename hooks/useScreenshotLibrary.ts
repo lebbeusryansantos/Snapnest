@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AI_TAXONOMY_VERSION,
   CATEGORY_IDS,
+  isEligibleForAIClassification,
+  isEligibleForBulkReclassification,
+  isOutdatedAIClassification,
   resolveAllCategories,
 } from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
@@ -35,7 +37,13 @@ import {
 } from "@/types/screenshot";
 import type { SelectedUploadFile } from "@/types/upload";
 
-export { deriveUploadSessions, LEGACY_SESSION_FILTER_ID };
+export {
+  deriveUploadSessions,
+  isEligibleForAIClassification,
+  isEligibleForBulkReclassification,
+  isOutdatedAIClassification,
+  LEGACY_SESSION_FILTER_ID,
+};
 
 function yieldToMainThread(): Promise<void> {
   return new Promise((resolve) => {
@@ -47,58 +55,6 @@ export interface SaveBatchOutcome {
   summary: SaveBatchSummary;
   remainingFailedFiles: SelectedUploadFile[];
   newlySavedRecords: ScreenshotRecord[];
-}
-
-/**
- * Eligible for initial / pending AI organization: never touches manually
- * reviewed screenshots.
- */
-export function isEligibleForAIClassification(
-  record: ScreenshotRecord
-): boolean {
-  if (record.manuallyReviewed) {
-    return false;
-  }
-  if (
-    record.classificationStatus === "pending" ||
-    record.classificationStatus === "failed"
-  ) {
-    return true;
-  }
-  return record.categoryId === null && record.classificationSource === null;
-}
-
-/**
- * Eligible for explicit bulk AI reclassification (e.g., after upgrading to the
- * expanded 13-category taxonomy): targets AI-classified, pending, or failed
- * screenshots while strictly excluding all manually reviewed records.
- */
-export function isEligibleForBulkReclassification(
-  record: ScreenshotRecord
-): boolean {
-  if (record.manuallyReviewed) {
-    return false;
-  }
-  if (record.classificationSource === "manual") {
-    return false;
-  }
-  return (
-    record.classificationSource === "ai" ||
-    record.classificationStatus === "pending" ||
-    record.classificationStatus === "failed" ||
-    (record.categoryId === null && record.classificationSource === null)
-  );
-}
-
-/**
- * Returns true if the screenshot was previously classified by AI under an older
- * taxonomy version (such as the original 2-category Chat/Gaming classifier).
- */
-export function isOutdatedAIClassification(record: ScreenshotRecord): boolean {
-  if (record.manuallyReviewed || record.classificationSource !== "ai") {
-    return false;
-  }
-  return record.classificationTaxonomyVersion !== AI_TAXONOMY_VERSION;
 }
 
 export function useScreenshotLibrary() {

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsc -p tests/tsconfig.tests.json && node --test tests/phase06.test.cjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.4.0",
