@@ -1,19 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   Cpu,
   Info,
   Loader2,
+  RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Square,
   X,
 } from "lucide-react";
 import type { ModelStatusSnapshot } from "@/lib/ai/classifier-client";
-import { AI_MODEL_CONFIG } from "@/lib/categories";
+import { AI_MODEL_CONFIG, SCREENSHOT_CATEGORIES } from "@/lib/categories";
 import type {
   ClassificationBatchProgress,
   ClassificationBatchSummary,
@@ -26,11 +28,15 @@ interface AIOrganizerBarProps {
   batchSummary: ClassificationBatchSummary | null;
   aiError: string | null;
   eligibleCount: number;
+  reclassifiableAiCount: number;
+  outdatedAiCount: number;
+  manuallyReviewedCount: number;
   failedCount: number;
   totalCount: number;
   autoClassifyOnUpload: boolean;
   onToggleAutoClassify: (enabled: boolean) => void;
   onOrganizeClick: () => void;
+  onReclassifyAiClick: (onlyOutdated: boolean) => void;
   onRetryFailedClick: () => void;
   onCancelClick: () => void;
   onDismissSummary: () => void;
@@ -44,16 +50,24 @@ export function AIOrganizerBar({
   batchSummary,
   aiError,
   eligibleCount,
+  reclassifiableAiCount,
+  outdatedAiCount,
+  manuallyReviewedCount,
   failedCount,
   totalCount,
   autoClassifyOnUpload,
   onToggleAutoClassify,
   onOrganizeClick,
+  onReclassifyAiClick,
   onRetryFailedClick,
   onCancelClick,
   onDismissSummary,
   onDismissError,
 }: AIOrganizerBarProps) {
+  const [confirmReclassifyMode, setConfirmReclassifyMode] = useState<
+    "outdated" | "all-ai" | null
+  >(null);
+
   const isModelLoading =
     modelStatus.status === "preparing" ||
     modelStatus.status === "downloading" ||
@@ -63,6 +77,8 @@ export function AIOrganizerBar({
     batchProgress && batchProgress.total > 0
       ? Math.round((batchProgress.processed / batchProgress.total) * 100)
       : 0;
+
+  const builtInCount = SCREENSHOT_CATEGORIES.length;
 
   function renderStatusBadge() {
     if (isClassifying) {
@@ -150,7 +166,7 @@ export function AIOrganizerBar({
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h2
               id="ai-organizer-heading"
               className="text-sm font-semibold text-ink"
@@ -158,6 +174,9 @@ export function AIOrganizerBar({
               Local AI Organization
             </h2>
             {renderStatusBadge()}
+            <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+              {builtInCount} built-in categories
+            </span>
             {modelStatus.backend && (
               <span
                 title={
@@ -178,14 +197,18 @@ export function AIOrganizerBar({
 
           <p className="text-xs text-ink-secondary leading-relaxed">
             {totalCount === 0
-              ? "Save screenshots first, then use local CLIP classification to group Chat Conversations and Gaming automatically."
+              ? `Save screenshots first, then use multi-prompt local CLIP classification across ${builtInCount} built-in categories. Uncertain screenshots stay Uncategorized for manual review.`
               : eligibleCount > 0
                 ? `${eligibleCount} ${
                     eligibleCount === 1
                       ? "screenshot is ready"
                       : "screenshots are ready"
-                  } for automatic classification. Manually reviewed screenshots are always protected.`
-                : "All eligible screenshots have been analyzed. Manual category edits are preserved."}
+                  } for automatic classification across ${builtInCount} categories. Manually reviewed screenshots (${manuallyReviewedCount}) are always protected.`
+                : outdatedAiCount > 0
+                  ? `${outdatedAiCount} AI-classified ${
+                      outdatedAiCount === 1 ? "screenshot was" : "screenshots were"
+                    } sorted with the earlier 2-category model. You can reclassify them anytime with the expanded taxonomy.`
+                  : "All eligible screenshots have been analyzed with the expanded taxonomy. Manual category edits are always protected."}
           </p>
         </div>
 
@@ -196,7 +219,7 @@ export function AIOrganizerBar({
               id="cancel-ai-button"
               disabled={batchProgress?.cancelling}
               onClick={onCancelClick}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-warn-border bg-warn-soft px-3.5 py-2 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-warn-border bg-warn-soft px-3.5 py-2 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
             >
               <Square className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -210,10 +233,33 @@ export function AIOrganizerBar({
                   type="button"
                   id="retry-failed-ai-button"
                   onClick={onRetryFailedClick}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Retry Failed ({failedCount})</span>
+                </button>
+              )}
+
+              {reclassifiableAiCount > 0 && (
+                <button
+                  type="button"
+                  id="reclassify-ai-button"
+                  onClick={() =>
+                    setConfirmReclassifyMode(
+                      outdatedAiCount > 0 ? "outdated" : "all-ai"
+                    )
+                  }
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  <RefreshCw
+                    className="h-3.5 w-3.5 text-brand"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {outdatedAiCount > 0
+                      ? `Reclassify AI (${outdatedAiCount})`
+                      : `Reclassify AI (${reclassifiableAiCount})`}
+                  </span>
                 </button>
               )}
 
@@ -221,8 +267,11 @@ export function AIOrganizerBar({
                 type="button"
                 id="organize-with-ai-button"
                 disabled={eligibleCount === 0}
-                onClick={onOrganizeClick}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                onClick={() => {
+                  setConfirmReclassifyMode(null);
+                  onOrganizeClick();
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -234,6 +283,85 @@ export function AIOrganizerBar({
           )}
         </div>
       </div>
+
+      {/* Explicit confirmation before bulk reclassification of existing AI records */}
+      {!isClassifying && confirmReclassifyMode && (
+        <div
+          id="reclassify-confirm-panel"
+          role="region"
+          aria-label="Confirm bulk AI reclassification"
+          className="rounded-xl border border-brand-border bg-brand-soft/45 px-4 py-3.5 text-xs text-ink space-y-2.5"
+        >
+          <div className="flex items-start gap-2">
+            <ShieldCheck
+              className="h-4 w-4 text-brand shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-medium text-ink">
+                {confirmReclassifyMode === "outdated"
+                  ? `Reclassify ${outdatedAiCount} screenshots previously sorted with the older 2-category model?`
+                  : `Reclassify ${reclassifiableAiCount} eligible AI/pending screenshots with the expanded ${builtInCount}-category taxonomy?`}
+              </p>
+              <p className="text-ink-secondary leading-relaxed">
+                {manuallyReviewedCount > 0
+                  ? `Your ${manuallyReviewedCount} manually reviewed ${
+                      manuallyReviewedCount === 1
+                        ? "screenshot will"
+                        : "screenshots will"
+                    } stay completely untouched.`
+                  : "Any screenshots you manually categorize stay protected."}{" "}
+                You can cancel at any point during processing.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            <button
+              type="button"
+              id="confirm-reclassify-ai-button"
+              onClick={() => {
+                const onlyOutdated = confirmReclassifyMode === "outdated";
+                setConfirmReclassifyMode(null);
+                onReclassifyAiClick(onlyOutdated);
+              }}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {confirmReclassifyMode === "outdated"
+                  ? `Reclassify ${outdatedAiCount} outdated`
+                  : `Reclassify ${reclassifiableAiCount} eligible`}
+              </span>
+            </button>
+
+            {confirmReclassifyMode === "outdated" &&
+              reclassifiableAiCount > outdatedAiCount && (
+                <button
+                  type="button"
+                  id="confirm-reclassify-all-ai-button"
+                  onClick={() => {
+                    setConfirmReclassifyMode(null);
+                    onReclassifyAiClick(false);
+                  }}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  <span>
+                    Reclassify all {reclassifiableAiCount} AI/pending instead
+                  </span>
+                </button>
+              )}
+
+            <button
+              type="button"
+              onClick={() => setConfirmReclassifyMode(null)}
+              className="inline-flex min-h-[34px] items-center rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Model download / initialization progress */}
       {isModelLoading && (
@@ -393,8 +521,8 @@ export function AIOrganizerBar({
               </p>
               {batchSummary.cancelled && (
                 <p className="opacity-90">
-                  Completed assignments were kept. Click Organize with AI
-                  anytime to resume the rest.
+                  Completed assignments were kept. Click Organize with AI or
+                  Reclassify AI anytime to resume the rest.
                 </p>
               )}
             </div>
@@ -436,12 +564,12 @@ export function AIOrganizerBar({
           id="ai-download-disclosure"
           className="text-[11px] text-ink-muted leading-relaxed"
         >
-          First run requires internet to download the ~
-          {AI_MODEL_CONFIG.approxWebgpuSizeMb}–
-          {AI_MODEL_CONFIG.approxWasmSizeMb} MB CLIP model from Hugging Face
-          into your browser cache. Cached files may need to be downloaded again
-          if browser storage is cleared or evicted. Your screenshots always
-          remain local on this device.
+          CLIP compares each screenshot against multiple visual descriptions per
+          category locally on your device — it suggests categories based on
+          visual similarity rather than guaranteed accuracy. First run downloads
+          ~{AI_MODEL_CONFIG.approxWebgpuSizeMb}–
+          {AI_MODEL_CONFIG.approxWasmSizeMb} MB of quantized model weights from
+          Hugging Face into your browser cache.
         </p>
       </div>
     </section>

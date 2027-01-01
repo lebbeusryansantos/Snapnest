@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isEligibleForAIClassification } from "@/hooks/useScreenshotLibrary";
+import {
+  isEligibleForAIClassification,
+  isEligibleForBulkReclassification,
+  isOutdatedAIClassification,
+} from "@/hooks/useScreenshotLibrary";
 import {
   screenshotClassifierClient,
   type ModelStatusSnapshot,
@@ -187,6 +191,10 @@ export function useAIClassification({
               classificationSource: "ai",
               classificationScore: result.decision.matchScore,
               classificationModel: result.modelId,
+              classificationTaxonomyVersion: result.decision.taxonomyVersion,
+              classificationReason: result.decision.reason,
+              classificationSuggestedCategoryId:
+                result.decision.suggestedCategoryId,
               classifiedAt: Date.now(),
               manuallyReviewed: false,
               classificationError: null,
@@ -305,6 +313,25 @@ export function useAIClassification({
     [runBatch]
   );
 
+  /**
+   * Explicitly reclassifies AI-sorted / pending / failed screenshots using the
+   * expanded 13-category taxonomy while strictly skipping all manually reviewed
+   * screenshots and honoring multi-tab processing leases.
+   */
+  const reclassifyEligibleAI = useCallback(
+    async (
+      screenshots: ScreenshotRecord[],
+      options?: { onlyOutdated?: boolean }
+    ) => {
+      const eligible = options?.onlyOutdated
+        ? screenshots.filter(isOutdatedAIClassification)
+        : screenshots.filter(isEligibleForBulkReclassification);
+      if (eligible.length === 0) return null;
+      return runBatch(eligible, { allowManualOverride: false });
+    },
+    [runBatch]
+  );
+
   const retryFailed = useCallback(
     async (screenshots: ScreenshotRecord[]) => {
       const failedItems = screenshots.filter(
@@ -362,6 +389,7 @@ export function useAIClassification({
     autoClassifyOnUpload,
     setAutoClassifyOnUpload,
     organizeEligible,
+    reclassifyEligibleAI,
     retryFailed,
     classifyNewlySaved,
     reclassifySingle,

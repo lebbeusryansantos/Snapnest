@@ -49,6 +49,8 @@ export function DashboardClient() {
 
   const {
     screenshots,
+    customCategories,
+    allCategories,
     uploadSessions,
     totalCount,
     chatCount,
@@ -56,6 +58,9 @@ export function DashboardClient() {
     uncategorizedCount,
     populatedCategoryCount,
     eligibleForAiCount,
+    reclassifiableAiCount,
+    outdatedAiCount,
+    manuallyReviewedCount,
     failedAiCount,
     savedFileKeys,
     isLoading,
@@ -80,6 +85,7 @@ export function DashboardClient() {
     autoClassifyOnUpload,
     setAutoClassifyOnUpload,
     organizeEligible,
+    reclassifyEligibleAI,
     retryFailed,
     classifyNewlySaved,
     reclassifySingle,
@@ -655,11 +661,17 @@ export function DashboardClient() {
         batchSummary={batchSummary}
         aiError={aiError}
         eligibleCount={eligibleForAiCount}
+        reclassifiableAiCount={reclassifiableAiCount}
+        outdatedAiCount={outdatedAiCount}
+        manuallyReviewedCount={manuallyReviewedCount}
         failedCount={failedAiCount}
         totalCount={totalCount}
         autoClassifyOnUpload={autoClassifyOnUpload}
         onToggleAutoClassify={setAutoClassifyOnUpload}
         onOrganizeClick={() => void organizeEligible(screenshots)}
+        onReclassifyAiClick={(onlyOutdated) =>
+          void reclassifyEligibleAI(screenshots, { onlyOutdated })
+        }
         onRetryFailedClick={() => void retryFailed(screenshots)}
         onCancelClick={cancelClassification}
         onDismissSummary={dismissSummary}
@@ -812,6 +824,8 @@ export function DashboardClient() {
       {/* Full-resolution preview modal with filtered gallery browsing */}
       <ScreenshotPreview
         screenshot={activePreviewScreenshot}
+        categories={allCategories}
+        customCategories={customCategories}
         currentIndex={activePreviewIndex}
         totalInView={filteredScreenshots.length}
         isAiBusy={isClassifying}

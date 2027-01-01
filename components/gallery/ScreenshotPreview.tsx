@@ -7,17 +7,24 @@ import {
   ChevronLeft,
   ChevronRight,
   HardDrive,
+  Info,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { getCategoryLabel, SCREENSHOT_CATEGORIES } from "@/lib/categories";
+import {
+  ADD_OTHER_CATEGORY_VALUE,
+  getCategoryLabel,
+  type CategoryDefinition,
+} from "@/lib/categories";
 import { formatDateAdded, formatFileSize } from "@/lib/file-validation";
 import { getOriginalImageBlob } from "@/lib/storage/screenshot-repository";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import type { CustomCategoryRecord, ScreenshotRecord } from "@/types/screenshot";
 
 interface ScreenshotPreviewProps {
   screenshot: ScreenshotRecord | null;
+  categories: readonly CategoryDefinition[];
+  customCategories: readonly CustomCategoryRecord[];
   currentIndex: number;
   totalInView: number;
   isAiBusy: boolean;
@@ -29,6 +36,7 @@ interface ScreenshotPreviewProps {
     screenshotId: string,
     categoryId: string | null
   ) => void;
+  onRequestAddCategory?: (screenshotId: string) => void;
   onReclassifySingle: (
     screenshot: ScreenshotRecord,
     options?: { allowManualOverride?: boolean }
@@ -42,6 +50,8 @@ interface ScreenshotPreviewModalProps
 
 function ScreenshotPreviewModal({
   screenshot,
+  categories,
+  customCategories,
   currentIndex,
   totalInView,
   isAiBusy,
@@ -50,6 +60,7 @@ function ScreenshotPreviewModal({
   onNext,
   onRequestDelete,
   onManualCategoryChange,
+  onRequestAddCategory,
   onReclassifySingle,
 }: ScreenshotPreviewModalProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -135,11 +146,24 @@ function ScreenshotPreviewModal({
     };
   }, [screenshot.id]);
 
-  const categoryLabel = getCategoryLabel(screenshot.categoryId);
+  const categoryLabel = getCategoryLabel(
+    screenshot.categoryId,
+    customCategories
+  );
+  const suggestedLabel = screenshot.classificationSuggestedCategoryId
+    ? getCategoryLabel(
+        screenshot.classificationSuggestedCategoryId,
+        customCategories
+      )
+    : null;
+
+  const builtInCategories = categories.filter((c) => !c.isCustom);
+  const userCategories = categories.filter((c) => c.isCustom);
+
   const sourceDescription = screenshot.manuallyReviewed
     ? "Manually categorized (protected)"
     : screenshot.classificationSource === "ai"
-      ? "Classified locally by AI"
+      ? "Suggested locally by AI"
       : screenshot.classificationStatus === "failed"
         ? "Classification failed"
         : "Awaiting AI classification";
@@ -221,6 +245,10 @@ function ScreenshotPreviewModal({
               value={screenshot.categoryId ?? "uncategorized"}
               onChange={(event) => {
                 const value = event.target.value;
+                if (value === ADD_OTHER_CATEGORY_VALUE) {
+                  onRequestAddCategory?.(screenshot.id);
+                  return;
+                }
                 setConfirmOverrideOpen(false);
                 onManualCategoryChange(
                   screenshot.id,
@@ -230,11 +258,25 @@ function ScreenshotPreviewModal({
               className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink cursor-pointer"
             >
               <option value="uncategorized">Uncategorized</option>
-              {SCREENSHOT_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
+              <optgroup label="Built-in Categories">
+                {builtInCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </optgroup>
+              {userCategories.length > 0 && (
+                <optgroup label="Custom Categories">
+                  {userCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {onRequestAddCategory && (
+                <option value={ADD_OTHER_CATEGORY_VALUE}>+ Add Other…</option>
+              )}
             </select>
 
             <button
@@ -304,6 +346,52 @@ function ScreenshotPreviewModal({
             </div>
           </div>
         )}
+
+        {/* Honest AI classification explanation / suggestion bar */}
+        {!screenshot.manuallyReviewed &&
+          (screenshot.classificationReason ||
+            screenshot.classificationStatus === "failed") && (
+            <div
+              id="preview-ai-explanation"
+              className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-2.5 sm:px-5 text-xs ${
+                screenshot.classificationStatus === "failed"
+                  ? "border-warn-border bg-warn-soft/70 text-warn-ink"
+                  : "border-line bg-canvas/80 text-ink-secondary"
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <Info
+                  className="h-3.5 w-3.5 shrink-0 mt-0.5 text-brand"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 leading-relaxed">
+                  <span className="font-medium text-ink">AI note: </span>
+                  {screenshot.classificationStatus === "failed"
+                    ? (screenshot.classificationError ??
+                      "Local AI could not classify this screenshot.")
+                    : screenshot.classificationReason}
+                </p>
+              </div>
+
+              {screenshot.categoryId === null &&
+                screenshot.classificationSuggestedCategoryId &&
+                suggestedLabel && (
+                  <button
+                    type="button"
+                    id="preview-apply-suggestion-button"
+                    onClick={() =>
+                      onManualCategoryChange(
+                        screenshot.id,
+                        screenshot.classificationSuggestedCategoryId ?? null
+                      )
+                    }
+                    className="shrink-0 rounded-lg border border-brand-border bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand hover:text-white transition-colors cursor-pointer"
+                  >
+                    Assign to {suggestedLabel}
+                  </button>
+                )}
+            </div>
+          )}
 
         {/* Image viewport */}
         <div className="flex-1 overflow-auto bg-canvas p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
@@ -375,6 +463,8 @@ function ScreenshotPreviewModal({
 
 export function ScreenshotPreview({
   screenshot,
+  categories,
+  customCategories,
   currentIndex,
   totalInView,
   isAiBusy,
@@ -383,6 +473,7 @@ export function ScreenshotPreview({
   onNext,
   onRequestDelete,
   onManualCategoryChange,
+  onRequestAddCategory,
   onReclassifySingle,
 }: ScreenshotPreviewProps) {
   if (!screenshot) {
@@ -393,6 +484,8 @@ export function ScreenshotPreview({
     <ScreenshotPreviewModal
       key={screenshot.id}
       screenshot={screenshot}
+      categories={categories}
+      customCategories={customCategories}
       currentIndex={currentIndex}
       totalInView={totalInView}
       isAiBusy={isAiBusy}
@@ -401,6 +494,7 @@ export function ScreenshotPreview({
       onNext={onNext}
       onRequestDelete={onRequestDelete}
       onManualCategoryChange={onManualCategoryChange}
+      onRequestAddCategory={onRequestAddCategory}
       onReclassifySingle={onReclassifySingle}
     />
   );
