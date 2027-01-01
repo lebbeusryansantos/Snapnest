@@ -43,8 +43,7 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
-    upcoming: true,
-    phaseHint: "Dedicated view arrives in Phase 04",
+    href: "#uncategorized",
   },
 ];
 
@@ -201,7 +200,7 @@ export function Sidebar({
             evicted).
           </p>
           <p className="mt-2 text-[11px] font-medium text-ink-muted">
-            Phase 03 · Local AI
+            Phase 04 · Search &amp; Polish
           </p>
         </div>
       </div>

@@ -1,20 +1,25 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
+import { SearchX } from "lucide-react";
 import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
+import { GalleryToolbar } from "@/components/gallery/GalleryToolbar";
 import { ScreenshotCard } from "@/components/gallery/ScreenshotCard";
+import type { GalleryCategoryFilter } from "@/lib/categories";
 import {
-  CATEGORY_IDS,
-  type GalleryCategoryFilter,
-} from "@/lib/categories";
+  hasActiveGalleryFilters,
+  type GalleryQueryState,
+  type GallerySortOption,
+  type GallerySourceFilter,
+} from "@/lib/gallery-filter";
 import type { ScreenshotRecord } from "@/types/screenshot";
 
 const PAGE_SIZE = 36;
 
 interface ScreenshotGridProps {
-  screenshots: ScreenshotRecord[];
-  activeFilter: GalleryCategoryFilter;
-  onFilterChange: (filter: GalleryCategoryFilter) => void;
+  totalCount: number;
+  filteredScreenshots: ScreenshotRecord[];
+  query: GalleryQueryState;
   counts: {
     all: number;
     chat: number;
@@ -24,6 +29,11 @@ interface ScreenshotGridProps {
   stagedCount: number;
   isLoading: boolean;
   isAiBusy: boolean;
+  onSearchChange: (value: string) => void;
+  onCategoryChange: (filter: GalleryCategoryFilter) => void;
+  onSourceChange: (filter: GallerySourceFilter) => void;
+  onSortChange: (sortBy: GallerySortOption) => void;
+  onResetFilters: () => void;
   onUploadClick: () => void;
   onPreview: (screenshot: ScreenshotRecord) => void;
   onRequestDelete: (screenshot: ScreenshotRecord) => void;
@@ -35,13 +45,18 @@ interface ScreenshotGridProps {
 }
 
 export function ScreenshotGrid({
-  screenshots,
-  activeFilter,
-  onFilterChange,
+  totalCount,
+  filteredScreenshots,
+  query,
   counts,
   stagedCount,
   isLoading,
   isAiBusy,
+  onSearchChange,
+  onCategoryChange,
+  onSourceChange,
+  onSortChange,
+  onResetFilters,
   onUploadClick,
   onPreview,
   onRequestDelete,
@@ -50,32 +65,9 @@ export function ScreenshotGrid({
 }: ScreenshotGridProps) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const filteredScreenshots = useMemo(() => {
-    if (activeFilter === "all") return screenshots;
-    if (activeFilter === "uncategorized") {
-      return screenshots.filter((item) => item.categoryId === null);
-    }
-    return screenshots.filter((item) => item.categoryId === activeFilter);
-  }, [screenshots, activeFilter]);
-
-  const filterTabs: Array<{
-    id: GalleryCategoryFilter;
-    label: string;
-    count: number;
-  }> = [
-    { id: "all", label: "All", count: counts.all },
-    {
-      id: CATEGORY_IDS.chat,
-      label: "Chat Conversations",
-      count: counts.chat,
-    },
-    { id: CATEGORY_IDS.gaming, label: "Gaming", count: counts.gaming },
-    {
-      id: "uncategorized",
-      label: "Uncategorized",
-      count: counts.uncategorized,
-    },
-  ];
+  function resetPagination() {
+    setVisibleCount(PAGE_SIZE);
+  }
 
   if (isLoading) {
     return (
@@ -99,7 +91,7 @@ export function ScreenshotGrid({
     );
   }
 
-  if (screenshots.length === 0) {
+  if (totalCount === 0) {
     return (
       <GalleryEmptyState
         stagedCount={stagedCount}
@@ -117,54 +109,64 @@ export function ScreenshotGrid({
     effectiveVisibleCount
   );
   const remainingCount = filteredScreenshots.length - effectiveVisibleCount;
+  const trimmedSearch = query.searchQuery.trim();
+  const filtersActive = hasActiveGalleryFilters(query);
 
   return (
     <div id="screenshot-gallery-grid" className="space-y-4">
-      {/* Category filter bar */}
-      <div
-        role="tablist"
-        aria-label="Filter screenshots by category"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {filterTabs.map((tab) => {
-          const isActive = activeFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                onFilterChange(tab.id);
-                setVisibleCount(PAGE_SIZE);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                isActive
-                  ? "border-brand-border bg-brand-soft text-brand"
-                  : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="font-mono text-[11px] opacity-80">
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <GalleryToolbar
+        query={query}
+        counts={counts}
+        filteredCount={filteredScreenshots.length}
+        onSearchChange={(val) => {
+          resetPagination();
+          onSearchChange(val);
+        }}
+        onCategoryChange={(filter) => {
+          resetPagination();
+          onCategoryChange(filter);
+        }}
+        onSourceChange={(filter) => {
+          resetPagination();
+          onSourceChange(filter);
+        }}
+        onSortChange={(sortBy) => {
+          resetPagination();
+          onSortChange(sortBy);
+        }}
+        onResetFilters={() => {
+          resetPagination();
+          onResetFilters();
+        }}
+      />
 
       {filteredScreenshots.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface px-6 py-10 text-center">
-          <p className="text-sm font-medium text-ink">
-            No screenshots in this category yet.
+        <div
+          id="gallery-no-matches"
+          className="rounded-2xl border border-line bg-surface px-6 py-10 text-center"
+        >
+          <div
+            aria-hidden="true"
+            className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-subtle text-ink-secondary"
+          >
+            <SearchX className="h-5 w-5" />
+          </div>
+          <p className="mt-3 text-sm font-medium text-ink">
+            {trimmedSearch
+              ? `No screenshots match "${trimmedSearch}".`
+              : "No screenshots match the current filters."}
           </p>
           <p className="mt-1 text-xs text-ink-secondary">
-            Run Organize with AI or manually assign screenshots from your
-            collection.
+            {filtersActive
+              ? "Try adjusting your search terms, category tab, or status filter."
+              : "Run Organize with AI or manually assign screenshots from your collection."}
           </p>
           <button
             type="button"
-            onClick={() => onFilterChange("all")}
+            onClick={() => {
+              resetPagination();
+              onResetFilters();
+            }}
             className="mt-4 inline-flex items-center justify-center rounded-xl border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
           >
             Show all screenshots ({counts.all})

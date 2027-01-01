@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   HardDrive,
   Sparkles,
   Trash2,
@@ -16,8 +18,12 @@ import type { ScreenshotRecord } from "@/types/screenshot";
 
 interface ScreenshotPreviewProps {
   screenshot: ScreenshotRecord | null;
+  currentIndex: number;
+  totalInView: number;
   isAiBusy: boolean;
   onClose: () => void;
+  onPrev: (() => void) | null;
+  onNext: (() => void) | null;
   onRequestDelete: (screenshot: ScreenshotRecord) => void;
   onManualCategoryChange: (
     screenshotId: string,
@@ -29,25 +35,19 @@ interface ScreenshotPreviewProps {
   ) => void;
 }
 
-interface ScreenshotPreviewModalProps {
+interface ScreenshotPreviewModalProps
+  extends Omit<ScreenshotPreviewProps, "screenshot"> {
   screenshot: ScreenshotRecord;
-  isAiBusy: boolean;
-  onClose: () => void;
-  onRequestDelete: (screenshot: ScreenshotRecord) => void;
-  onManualCategoryChange: (
-    screenshotId: string,
-    categoryId: string | null
-  ) => void;
-  onReclassifySingle: (
-    screenshot: ScreenshotRecord,
-    options?: { allowManualOverride?: boolean }
-  ) => void;
 }
 
 function ScreenshotPreviewModal({
   screenshot,
+  currentIndex,
+  totalInView,
   isAiBusy,
   onClose,
+  onPrev,
+  onNext,
   onRequestDelete,
   onManualCategoryChange,
   onReclassifySingle,
@@ -61,6 +61,23 @@ function ScreenshotPreviewModal({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onClose();
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      const isFormControl =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.tagName === "TEXTAREA");
+      if (isFormControl) return;
+
+      if (event.key === "ArrowLeft" && onPrev) {
+        event.preventDefault();
+        onPrev();
+      } else if (event.key === "ArrowRight" && onNext) {
+        event.preventDefault();
+        onNext();
       }
     }
 
@@ -72,7 +89,7 @@ function ScreenshotPreviewModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, onPrev, onNext]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -164,10 +181,38 @@ function ScreenshotPreviewModal({
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted">
               {categoryLabel} · {sourceDescription}
+              {totalInView > 1 && currentIndex >= 0
+                ? ` · ${currentIndex + 1} of ${totalInView}`
+                : ""}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {totalInView > 1 && (
+              <div className="inline-flex items-center gap-1 mr-1">
+                <button
+                  type="button"
+                  id="preview-prev-button"
+                  disabled={!onPrev}
+                  onClick={onPrev ?? undefined}
+                  aria-label="Previous screenshot"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  id="preview-next-button"
+                  disabled={!onNext}
+                  onClick={onNext ?? undefined}
+                  aria-label="Next screenshot"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
             <label htmlFor="preview-category-select" className="sr-only">
               Change screenshot category
             </label>
@@ -316,7 +361,11 @@ function ScreenshotPreviewModal({
 
           <span className="inline-flex items-center gap-1.5 text-ink-muted">
             <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Stored locally on this device</span>
+            <span>
+              {totalInView > 1
+                ? "Use ← / → keys to browse · Stored locally"
+                : "Stored locally on this device"}
+            </span>
           </span>
         </div>
       </div>
@@ -326,8 +375,12 @@ function ScreenshotPreviewModal({
 
 export function ScreenshotPreview({
   screenshot,
+  currentIndex,
+  totalInView,
   isAiBusy,
   onClose,
+  onPrev,
+  onNext,
   onRequestDelete,
   onManualCategoryChange,
   onReclassifySingle,
@@ -340,8 +393,12 @@ export function ScreenshotPreview({
     <ScreenshotPreviewModal
       key={screenshot.id}
       screenshot={screenshot}
+      currentIndex={currentIndex}
+      totalInView={totalInView}
       isAiBusy={isAiBusy}
       onClose={onClose}
+      onPrev={onPrev}
+      onNext={onNext}
       onRequestDelete={onRequestDelete}
       onManualCategoryChange={onManualCategoryChange}
       onReclassifySingle={onReclassifySingle}

@@ -57,6 +57,7 @@ export type StorageErrorCode =
   | "NOT_FOUND"
   | "MANUAL_PROTECTED"
   | "LOCKED_BY_OTHER_TAB"
+  | "LEASE_LOST"
   | "UNKNOWN";
 
 export class StorageError extends Error {

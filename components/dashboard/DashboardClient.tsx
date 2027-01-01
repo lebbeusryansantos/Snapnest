@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { AIOrganizerBar } from "@/components/ai/AIOrganizerBar";
 import { CategoryCard } from "@/components/dashboard/CategoryCard";
@@ -20,6 +20,13 @@ import {
   type GalleryCategoryFilter,
 } from "@/lib/categories";
 import { validateSelectedFiles } from "@/lib/file-validation";
+import {
+  DEFAULT_GALLERY_QUERY,
+  filterAndSortScreenshots,
+  type GalleryQueryState,
+  type GallerySortOption,
+  type GallerySourceFilter,
+} from "@/lib/gallery-filter";
 import type { SaveBatchSummary, ScreenshotRecord } from "@/types/screenshot";
 import type {
   CategoryPreviewItem,
@@ -78,8 +85,9 @@ export function DashboardClient() {
   const [saveSummary, setSaveSummary] = useState<SaveBatchSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [activeFilter, setActiveFilter] =
-    useState<GalleryCategoryFilter>("all");
+  const [galleryQuery, setGalleryQuery] = useState<GalleryQueryState>(
+    DEFAULT_GALLERY_QUERY
+  );
   const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ScreenshotRecord | null>(
     null
@@ -87,10 +95,67 @@ export function DashboardClient() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Sync sidebar/tablet `#uncategorized` and `#screenshot-gallery` links cleanly.
+  useEffect(() => {
+    function syncFromHash() {
+      const hash = window.location.hash;
+      if (hash === "#uncategorized") {
+        setGalleryQuery((prev) => ({
+          ...prev,
+          categoryFilter: "uncategorized",
+        }));
+        gallerySectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      } else if (hash === "#screenshot-gallery") {
+        setGalleryQuery((prev) =>
+          prev.categoryFilter === "uncategorized"
+            ? { ...prev, categoryFilter: "all" }
+            : prev
+        );
+      }
+    }
+
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  const filteredScreenshots = useMemo(
+    () => filterAndSortScreenshots(screenshots, galleryQuery),
+    [screenshots, galleryQuery]
+  );
+
+  const activePreviewIndex = useMemo(() => {
+    if (!previewTargetId) return -1;
+    return filteredScreenshots.findIndex((item) => item.id === previewTargetId);
+  }, [filteredScreenshots, previewTargetId]);
+
   const activePreviewScreenshot = useMemo(() => {
     if (!previewTargetId) return null;
+    if (activePreviewIndex >= 0) {
+      return filteredScreenshots[activePreviewIndex];
+    }
     return screenshots.find((item) => item.id === previewTargetId) ?? null;
-  }, [screenshots, previewTargetId]);
+  }, [filteredScreenshots, activePreviewIndex, screenshots, previewTargetId]);
+
+  const handlePreviewPrev = useMemo(() => {
+    if (activePreviewIndex <= 0) return null;
+    const prevRecord = filteredScreenshots[activePreviewIndex - 1];
+    return prevRecord ? () => setPreviewTargetId(prevRecord.id) : null;
+  }, [filteredScreenshots, activePreviewIndex]);
+
+  const handlePreviewNext = useMemo(() => {
+    if (
+      activePreviewIndex < 0 ||
+      activePreviewIndex >= filteredScreenshots.length - 1
+    ) {
+      return null;
+    }
+    const nextRecord = filteredScreenshots[activePreviewIndex + 1];
+    return nextRecord ? () => setPreviewTargetId(nextRecord.id) : null;
+  }, [filteredScreenshots, activePreviewIndex]);
 
   const stats: OverviewStatItem[] = useMemo(
     () => [
@@ -237,7 +302,10 @@ export function DashboardClient() {
 
   const handleSelectCollectionCard = useCallback(
     (filterId: GalleryCategoryFilter) => {
-      setActiveFilter((current) => (current === filterId ? "all" : filterId));
+      setGalleryQuery((prev) => ({
+        ...prev,
+        categoryFilter: prev.categoryFilter === filterId ? "all" : filterId,
+      }));
       gallerySectionRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "start",
@@ -245,6 +313,35 @@ export function DashboardClient() {
     },
     []
   );
+
+  const handleSearchChange = useCallback((searchQuery: string) => {
+    setGalleryQuery((prev) => ({ ...prev, searchQuery }));
+  }, []);
+
+  const handleCategoryChange = useCallback(
+    (categoryFilter: GalleryCategoryFilter) => {
+      setGalleryQuery((prev) => ({ ...prev, categoryFilter }));
+    },
+    []
+  );
+
+  const handleSourceChange = useCallback(
+    (sourceFilter: GallerySourceFilter) => {
+      setGalleryQuery((prev) => ({ ...prev, sourceFilter }));
+    },
+    []
+  );
+
+  const handleSortChange = useCallback((sortBy: GallerySortOption) => {
+    setGalleryQuery((prev) => ({ ...prev, sortBy }));
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setGalleryQuery((prev) => ({
+      ...DEFAULT_GALLERY_QUERY,
+      sortBy: prev.sortBy,
+    }));
+  }, []);
 
   const handleManualCategoryChange = useCallback(
     async (screenshotId: string, categoryId: string | null) => {
@@ -390,7 +487,7 @@ export function DashboardClient() {
             <CategoryCard
               key={category.id}
               category={category}
-              isSelected={activeFilter === category.filterId}
+              isSelected={galleryQuery.categoryFilter === category.filterId}
               onSelect={() => handleSelectCollectionCard(category.filterId)}
             />
           ))}
@@ -438,13 +535,14 @@ export function DashboardClient() {
         />
       </section>
 
-      {/* Saved screenshot gallery with category filters and manual controls */}
+      {/* Saved screenshot gallery with search, filters, sorting, and manual controls */}
       <section
         ref={gallerySectionRef}
         id="screenshot-gallery"
         aria-labelledby="recent-uploads-heading"
         className="scroll-mt-20"
       >
+        <span id="uncategorized" className="sr-only" aria-hidden="true" />
         <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
           <h2
             id="recent-uploads-heading"
@@ -462,9 +560,9 @@ export function DashboardClient() {
         </div>
 
         <ScreenshotGrid
-          screenshots={screenshots}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
+          totalCount={totalCount}
+          filteredScreenshots={filteredScreenshots}
+          query={galleryQuery}
           counts={{
             all: totalCount,
             chat: chatCount,
@@ -474,6 +572,11 @@ export function DashboardClient() {
           stagedCount={selectedFiles.length}
           isLoading={isLoading}
           isAiBusy={isClassifying}
+          onSearchChange={handleSearchChange}
+          onCategoryChange={handleCategoryChange}
+          onSourceChange={handleSourceChange}
+          onSortChange={handleSortChange}
+          onResetFilters={handleResetFilters}
           onUploadClick={handleTriggerUpload}
           onPreview={(record) => setPreviewTargetId(record.id)}
           onRequestDelete={handleRequestDelete}
@@ -486,11 +589,15 @@ export function DashboardClient() {
         />
       </section>
 
-      {/* Full-resolution preview modal */}
+      {/* Full-resolution preview modal with filtered gallery browsing */}
       <ScreenshotPreview
         screenshot={activePreviewScreenshot}
+        currentIndex={activePreviewIndex}
+        totalInView={filteredScreenshots.length}
         isAiBusy={isClassifying}
         onClose={() => setPreviewTargetId(null)}
+        onPrev={handlePreviewPrev}
+        onNext={handlePreviewNext}
         onRequestDelete={handleRequestDelete}
         onManualCategoryChange={(id, catId) =>
           void handleManualCategoryChange(id, catId)

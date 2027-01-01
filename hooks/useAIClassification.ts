@@ -10,7 +10,9 @@ import {
   getOriginalImageBlob,
   getTabSessionId,
   getThumbnailBlob,
+  PROCESSING_LEASE_RENEW_INTERVAL_MS,
   PROCESSING_LEASE_TTL_MS,
+  renewProcessingLease,
   updateScreenshotClassification,
 } from "@/lib/storage/screenshot-repository";
 import {
@@ -144,6 +146,8 @@ export function useAIClassification({
           cancelling: cancelRequestedRef.current,
         });
 
+        let renewalTimer: ReturnType<typeof setInterval> | null = null;
+
         try {
           const processingRecord = await updateScreenshotClassification(
             record.id,
@@ -156,6 +160,15 @@ export function useAIClassification({
             { allowManualOverride: options?.allowManualOverride }
           );
           onRecordUpdated(processingRecord);
+
+          // Renew lease periodically if inference takes longer than expected.
+          renewalTimer = setInterval(() => {
+            void renewProcessingLease(record.id, ownerId, {
+              allowManualOverride: options?.allowManualOverride,
+            }).catch(() => {
+              // Lease loss or manual override will be handled atomically on commit.
+            });
+          }, PROCESSING_LEASE_RENEW_INTERVAL_MS);
 
           const blob = await loadInferenceBlob(record);
           const result = await screenshotClassifierClient.classifyBlob(
@@ -180,7 +193,10 @@ export function useAIClassification({
               processingOwnerId: null,
               processingLeaseExpiresAt: null,
             },
-            { allowManualOverride: options?.allowManualOverride }
+            {
+              expectedOwnerId: ownerId,
+              allowManualOverride: options?.allowManualOverride,
+            }
           );
 
           onRecordUpdated(updatedRecord);
@@ -194,9 +210,10 @@ export function useAIClassification({
           if (
             error instanceof StorageError &&
             (error.code === "MANUAL_PROTECTED" ||
-              error.code === "LOCKED_BY_OTHER_TAB")
+              error.code === "LOCKED_BY_OTHER_TAB" ||
+              error.code === "LEASE_LOST")
           ) {
-            // Respect user's manual decision or another active tab's lease without failing.
+            // Respect user's manual decision or another active tab's ownership without failing.
             processed += 1;
             setBatchProgress({
               total,
@@ -226,11 +243,19 @@ export function useAIClassification({
                 processingOwnerId: null,
                 processingLeaseExpiresAt: null,
               },
-              { allowManualOverride: options?.allowManualOverride }
+              {
+                expectedOwnerId: ownerId,
+                allowManualOverride: options?.allowManualOverride,
+              }
             );
             onRecordUpdated(failedRecord);
           } catch {
-            // Ignore secondary storage errors (e.g. deleted or manually reviewed mid-flight).
+            // Ignore secondary storage errors (e.g. deleted, lease lost, or manually reviewed mid-flight).
+          }
+        } finally {
+          if (renewalTimer !== null) {
+            clearInterval(renewalTimer);
+            renewalTimer = null;
           }
         }
 

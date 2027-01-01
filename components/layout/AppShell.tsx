@@ -43,7 +43,7 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     id: "uncategorized",
     label: "Uncategorized",
     icon: Inbox,
-    phaseHint: "Dedicated view arrives in Phase 04",
+    href: "#uncategorized",
   },
   {
     id: "settings",

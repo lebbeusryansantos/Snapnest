@@ -28,6 +28,7 @@ function createStableId(): string {
 }
 
 export const PROCESSING_LEASE_TTL_MS = 2 * 60 * 1000;
+export const PROCESSING_LEASE_RENEW_INTERVAL_MS = 45 * 1000;
 
 let cachedTabSessionId: string | null = null;
 
@@ -236,6 +237,11 @@ export interface ClassificationUpdateOptions {
    */
   allowManualOverride?: boolean;
   /**
+   * If set, verifies that this tab still owns the active `"processing"` lease
+   * before committing the update; otherwise aborts with `LEASE_LOST`.
+   */
+  expectedOwnerId?: string;
+  /**
    * Current clock timestamp in ms (injectable for deterministic tests).
    */
   now?: number;
@@ -248,6 +254,8 @@ export interface ClassificationUpdateOptions {
  *    intermediate `"processing"` / `"failed"` statuses) unless explicitly overridden.
  * 2. Multi-tab lease protection so another tab cannot hijack an actively
  *    processing screenshot before its lease expires.
+ * 3. Optional `expectedOwnerId` ownership verification so a stale tab whose
+ *    lease expired and was taken over cannot overwrite newer state.
  */
 export async function updateScreenshotClassification(
   screenshotId: string,
@@ -319,6 +327,22 @@ export async function updateScreenshotClassification(
           );
           transaction.abort();
           return;
+        }
+
+        // Verify caller still owns the processing lease when committing a
+        // renewal, completion, or failure from an in-flight batch.
+        if (options?.expectedOwnerId) {
+          if (
+            existing.classificationStatus !== "processing" ||
+            existing.processingOwnerId !== options.expectedOwnerId
+          ) {
+            customAbortError = new StorageError(
+              "LEASE_LOST",
+              "Another tab took over or updated this screenshot while processing."
+            );
+            transaction.abort();
+            return;
+          }
         }
 
         // Prevent a second tab from taking over an actively leased "processing" record.
@@ -394,6 +418,33 @@ export async function updateScreenshotClassification(
       "Could not update this screenshot's category in local storage."
     );
   }
+}
+
+/**
+ * Renews an active `"processing"` lease owned by `ownerId` so slow inference
+ * on large or busy devices does not expire prematurely. Fails with `LEASE_LOST`
+ * if another tab already took over, or `MANUAL_PROTECTED` if the user manually
+ * categorized the screenshot.
+ */
+export async function renewProcessingLease(
+  screenshotId: string,
+  ownerId: string,
+  options?: { allowManualOverride?: boolean; now?: number }
+): Promise<ScreenshotRecord> {
+  const now = options?.now ?? Date.now();
+  return updateScreenshotClassification(
+    screenshotId,
+    {
+      classificationStatus: "processing",
+      processingOwnerId: ownerId,
+      processingLeaseExpiresAt: now + PROCESSING_LEASE_TTL_MS,
+    },
+    {
+      expectedOwnerId: ownerId,
+      allowManualOverride: options?.allowManualOverride,
+      now,
+    }
+  );
 }
 
 /**
