@@ -13,17 +13,24 @@ import {
   Trash2,
   UserCheck,
 } from "lucide-react";
+import { CATEGORY_ACCENT_STYLES } from "@/components/ui/CategoryIcon";
 import {
-  CATEGORY_IDS,
+  ADD_OTHER_CATEGORY_VALUE,
+  getCategoryDefinition,
   getCategoryLabel,
-  SCREENSHOT_CATEGORIES,
+  type CategoryDefinition,
 } from "@/lib/categories";
 import { formatDateAdded, formatFileSize } from "@/lib/file-validation";
+import type { GalleryDensity, GalleryViewMode } from "@/lib/gallery-filter";
 import { getThumbnailBlob } from "@/lib/storage/screenshot-repository";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import type { CustomCategoryRecord, ScreenshotRecord } from "@/types/screenshot";
 
 interface ScreenshotCardProps {
   screenshot: ScreenshotRecord;
+  categories: readonly CategoryDefinition[];
+  customCategories: readonly CustomCategoryRecord[];
+  density: GalleryDensity;
+  viewMode: GalleryViewMode;
   isSelected: boolean;
   selectionMode: boolean;
   onToggleSelect: (screenshotId: string) => void;
@@ -33,28 +40,24 @@ interface ScreenshotCardProps {
     screenshotId: string,
     categoryId: string | null
   ) => void;
+  onRequestAddCategory: (screenshotId: string) => void;
   onRetrySingle?: (screenshot: ScreenshotRecord) => void;
   isAiBusy?: boolean;
 }
 
-function getCategoryBadgeClasses(categoryId: string | null): string {
-  if (categoryId === CATEGORY_IDS.chat) {
-    return "border-brand-border bg-brand-soft/95 text-brand";
-  }
-  if (categoryId === CATEGORY_IDS.gaming) {
-    return "border-line bg-sage-soft/95 text-sage";
-  }
-  return "border-line bg-surface/90 text-ink-secondary";
-}
-
 function ScreenshotCardInner({
   screenshot,
+  categories,
+  customCategories,
+  density,
+  viewMode,
   isSelected,
   selectionMode,
   onToggleSelect,
   onPreview,
   onRequestDelete,
   onManualCategoryChange,
+  onRequestAddCategory,
   onRetrySingle,
   isAiBusy = false,
 }: ScreenshotCardProps) {
@@ -81,7 +84,7 @@ function ScreenshotCardInner({
           observer.disconnect();
         }
       },
-      { rootMargin: "200px" }
+      { rootMargin: "250px" }
     );
 
     observer.observe(node);
@@ -127,15 +130,31 @@ function ScreenshotCardInner({
     };
   }, [shouldLoad, screenshot.id, screenshot.thumbnailId]);
 
-  const categoryLabel = getCategoryLabel(screenshot.categoryId);
+  const categoryDef = getCategoryDefinition(
+    screenshot.categoryId,
+    customCategories
+  );
+  const categoryLabel = getCategoryLabel(
+    screenshot.categoryId,
+    customCategories
+  );
+  const badgeClasses = categoryDef
+    ? CATEGORY_ACCENT_STYLES[categoryDef.accent].badge
+    : CATEGORY_ACCENT_STYLES.slate.badge;
   const status = screenshot.classificationStatus ?? "pending";
 
-  function renderClassificationTag() {
+  const builtInCategories = categories.filter((c) => !c.isCustom);
+  const userCategories = categories.filter((c) => c.isCustom);
+
+  function renderClassificationTag(compact = false) {
     if (status === "processing") {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-brand-border bg-brand-soft/95 px-2 py-0.5 text-[10px] font-medium text-brand backdrop-blur-xs">
+        <span
+          title="Analyzing locally with CLIP"
+          className="inline-flex items-center gap-1 rounded-full border border-brand-border bg-brand-soft/95 px-1.5 py-0.5 text-[10px] font-medium text-brand backdrop-blur-xs"
+        >
           <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden="true" />
-          <span>Analyzing</span>
+          {!compact && <span>Analyzing</span>}
         </span>
       );
     }
@@ -144,10 +163,10 @@ function ScreenshotCardInner({
       return (
         <span
           title="Manually categorized (protected from automatic AI changes)"
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-2 py-0.5 text-[10px] font-medium text-ink backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-1.5 py-0.5 text-[10px] font-medium text-ink backdrop-blur-xs"
         >
           <UserCheck className="h-2.5 w-2.5 text-brand" aria-hidden="true" />
-          <span>Manual</span>
+          {!compact && <span>Manual</span>}
         </span>
       );
     }
@@ -156,10 +175,10 @@ function ScreenshotCardInner({
       return (
         <span
           title={screenshot.classificationError ?? "AI classification failed"}
-          className="inline-flex items-center gap-1 rounded-full border border-warn-border bg-warn-soft/95 px-2 py-0.5 text-[10px] font-medium text-warn-ink backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-warn-border bg-warn-soft/95 px-1.5 py-0.5 text-[10px] font-medium text-warn-ink backdrop-blur-xs"
         >
           <AlertCircle className="h-2.5 w-2.5" aria-hidden="true" />
-          <span>Failed</span>
+          {!compact && <span>Failed</span>}
         </span>
       );
     }
@@ -167,34 +186,313 @@ function ScreenshotCardInner({
     if (screenshot.classificationSource === "ai") {
       return (
         <span
-          title="Assigned locally by CLIP AI"
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-2 py-0.5 text-[10px] font-medium text-ink-secondary backdrop-blur-xs"
+          title={screenshot.classificationReason ?? "Suggested locally by CLIP AI"}
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary backdrop-blur-xs"
         >
           <Sparkles className="h-2.5 w-2.5 text-brand" aria-hidden="true" />
-          <span>AI</span>
+          {!compact && <span>AI</span>}
         </span>
       );
     }
 
+    if (compact) return null;
+
     return (
-      <span className="inline-flex items-center rounded-full border border-line bg-surface/90 px-2 py-0.5 text-[10px] font-medium text-ink-muted backdrop-blur-xs">
+      <span className="inline-flex items-center rounded-full border border-line bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted backdrop-blur-xs">
         Pending
       </span>
     );
   }
+
+  function renderCategorySelect(compactHeight = false) {
+    return (
+      <select
+        id={`category-select-${screenshot.id}`}
+        value={screenshot.categoryId ?? "uncategorized"}
+        onChange={(event) => {
+          const value = event.target.value;
+          if (value === ADD_OTHER_CATEGORY_VALUE) {
+            onRequestAddCategory(screenshot.id);
+            return;
+          }
+          onManualCategoryChange(
+            screenshot.id,
+            value === "uncategorized" ? null : value
+          );
+        }}
+        aria-label={`Change category for ${screenshot.name}`}
+        className={`${
+          compactHeight ? "min-h-[34px] py-1" : "min-h-[38px] py-1.5"
+        } w-full rounded-lg border border-line bg-canvas px-2 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer`}
+      >
+        <option value="uncategorized">Uncategorized</option>
+        <optgroup label="Built-in Categories">
+          {builtInCategories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </optgroup>
+        {userCategories.length > 0 && (
+          <optgroup label="Custom Categories">
+            {userCategories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <option value={ADD_OTHER_CATEGORY_VALUE}>+ Add Other…</option>
+      </select>
+    );
+  }
+
+  // LIST VIEW ROW
+  if (viewMode === "list") {
+    return (
+      <article
+        ref={cardRef}
+        data-screenshot-id={screenshot.id}
+        data-selected={isSelected ? "true" : "false"}
+        data-view-mode="list"
+        className={`group flex flex-col gap-3 sm:flex-row sm:items-center justify-between rounded-xl border bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
+          isSelected
+            ? "border-brand ring-2 ring-brand/25"
+            : "border-line hover:border-line-strong"
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isSelected}
+            aria-label={`Select ${screenshot.name}`}
+            onClick={() => onToggleSelect(screenshot.id)}
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+              isSelected
+                ? "border-brand bg-brand text-white"
+                : "border-line-strong bg-canvas text-transparent hover:border-brand"
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              selectionMode
+                ? onToggleSelect(screenshot.id)
+                : onPreview(screenshot)
+            }
+            aria-label={
+              selectionMode
+                ? `${isSelected ? "Deselect" : "Select"} ${screenshot.name}`
+                : `Preview ${screenshot.name}`
+            }
+            className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-line bg-canvas cursor-pointer"
+          >
+            {thumbnailState === "ready" && thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumbnailUrl}
+                alt={screenshot.name}
+                loading="lazy"
+                decoding="async"
+                onError={() => setThumbnailState("fallback")}
+                className="h-full w-full object-contain p-0.5"
+              />
+            ) : thumbnailState === "fallback" ? (
+              <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                <ImageOff className="h-4 w-4" aria-hidden="true" />
+              </div>
+            ) : (
+              <div className="h-full w-full animate-pulse bg-subtle/70" />
+            )}
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onPreview(screenshot)}
+                className="truncate text-left text-sm font-medium text-ink hover:text-brand transition-colors cursor-pointer max-w-full"
+                title={screenshot.name}
+              >
+                {screenshot.name}
+              </button>
+              {renderClassificationTag()}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-ink-muted">
+              <span className="font-mono">
+                {formatFileSize(screenshot.fileSize)}
+              </span>
+              <span>{formatDateAdded(screenshot.dateAdded)}</span>
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0 text-[10px] font-medium ${badgeClasses}`}
+              >
+                {categoryLabel}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:w-auto pl-10 sm:pl-0">
+          <div className="w-44 max-w-full">{renderCategorySelect(true)}</div>
+
+          <button
+            type="button"
+            onClick={() => onPreview(screenshot)}
+            aria-label={`Open full preview of ${screenshot.name}`}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+          >
+            <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+          </button>
+
+          {status === "failed" && onRetrySingle && (
+            <button
+              type="button"
+              disabled={isAiBusy}
+              onClick={() => onRetrySingle(screenshot)}
+              aria-label={`Retry AI classification for ${screenshot.name}`}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warn-border bg-warn-soft text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onRequestDelete(screenshot)}
+            aria-label={`Delete ${screenshot.name}`}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  // SMALL COMPACT GRID CARD (maximum screenshots visible for large libraries)
+  if (density === "small") {
+    return (
+      <article
+        ref={cardRef}
+        data-screenshot-id={screenshot.id}
+        data-selected={isSelected ? "true" : "false"}
+        data-density="small"
+        className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
+          isSelected
+            ? "border-brand ring-2 ring-brand/25"
+            : "border-line hover:border-line-strong"
+        }`}
+      >
+        <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-line bg-canvas">
+          <button
+            type="button"
+            onClick={() =>
+              selectionMode
+                ? onToggleSelect(screenshot.id)
+                : onPreview(screenshot)
+            }
+            aria-label={
+              selectionMode
+                ? `${isSelected ? "Deselect" : "Select"} ${screenshot.name}`
+                : `Preview ${screenshot.name}`
+            }
+            className="block h-full w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+          >
+            {thumbnailState === "ready" && thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumbnailUrl}
+                alt={screenshot.name}
+                loading="lazy"
+                decoding="async"
+                onError={() => setThumbnailState("fallback")}
+                className="h-full w-full object-contain p-1 transition-transform duration-200 group-hover:scale-[1.03]"
+              />
+            ) : thumbnailState === "fallback" ? (
+              <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                <ImageOff className="h-4 w-4" aria-hidden="true" />
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="h-full w-full animate-pulse bg-subtle/70"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isSelected}
+            aria-label={`Select ${screenshot.name}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleSelect(screenshot.id);
+            }}
+            className={`absolute top-1.5 left-1.5 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+              isSelected
+                ? "border-brand bg-brand text-white shadow-xs"
+                : selectionMode
+                  ? "border-line-strong bg-surface/95 text-transparent hover:border-brand"
+                  : "border-line-strong bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+          </button>
+
+          <div className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-1">
+            {renderClassificationTag(true)}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
+          <div className="min-w-0 flex-1">
+            <h3
+              className="truncate text-xs font-medium text-ink"
+              title={screenshot.name}
+            >
+              {screenshot.name}
+            </h3>
+            <span
+              className={`mt-1 inline-block max-w-full truncate rounded-full border px-1.5 py-0 text-[10px] font-medium ${badgeClasses}`}
+            >
+              {categoryLabel}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onRequestDelete(screenshot)}
+            aria-label={`Delete ${screenshot.name}`}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  // MEDIUM (balanced) & LARGE (spacious) GRID CARDS
+  const isLarge = density === "large";
 
   return (
     <article
       ref={cardRef}
       data-screenshot-id={screenshot.id}
       data-selected={isSelected ? "true" : "false"}
+      data-density={density}
       className={`group flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
         isSelected
           ? "border-brand ring-2 ring-brand/25"
           : "border-line hover:border-line-strong"
       }`}
     >
-      {/* Thumbnail container with explicit touch-friendly selection checkbox */}
+      {/* Thumbnail container with touch-friendly selection checkbox */}
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-line bg-canvas">
         <button
           type="button"
@@ -222,14 +520,16 @@ function ScreenshotCardInner({
               className="h-full w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-[1.02]"
             />
           ) : thumbnailState === "fallback" ? (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center text-ink-muted">
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-4 text-center text-ink-muted">
               <ImageOff className="h-5 w-5" aria-hidden="true" />
               <span className="text-xs font-medium text-ink-secondary">
                 Thumbnail unavailable
               </span>
-              <span className="text-[11px] text-ink-muted">
-                Click to preview original
-              </span>
+              {isLarge && (
+                <span className="text-[11px] text-ink-muted">
+                  Click to preview original
+                </span>
+              )}
             </div>
           ) : (
             <div
@@ -261,29 +561,33 @@ function ScreenshotCardInner({
         </button>
 
         {/* Category + status badges */}
-        <div className="pointer-events-none absolute top-2.5 right-2.5 left-12 flex items-center justify-end gap-1.5">
+        <div className="pointer-events-none absolute top-2 right-2 left-12 flex items-center justify-end gap-1">
           <span
-            className={`truncate rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs ${getCategoryBadgeClasses(
-              screenshot.categoryId
-            )}`}
+            className={`truncate rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs ${badgeClasses}`}
           >
             {categoryLabel}
           </span>
-          {renderClassificationTag()}
+          {renderClassificationTag(!isLarge)}
         </div>
       </div>
 
       {/* Metadata, manual category selector & actions */}
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div
+        className={`flex flex-1 flex-col justify-between ${
+          isLarge ? "p-4" : "p-3"
+        }`}
+      >
         <div className="min-w-0">
           <h3
-            className="truncate text-sm font-medium text-ink"
+            className={`truncate font-medium text-ink ${
+              isLarge ? "text-sm" : "text-[13px]"
+            }`}
             title={screenshot.name}
           >
             {screenshot.name}
           </h3>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-muted">
             <span className="font-mono">
               {formatFileSize(screenshot.fileSize)}
             </span>
@@ -294,43 +598,28 @@ function ScreenshotCardInner({
           </div>
 
           {/* Manual category correction selector */}
-          <div className="mt-3">
+          <div className={isLarge ? "mt-3" : "mt-2.5"}>
             <label
               htmlFor={`category-select-${screenshot.id}`}
               className="sr-only"
             >
               Category for {screenshot.name}
             </label>
-            <select
-              id={`category-select-${screenshot.id}`}
-              value={screenshot.categoryId ?? "uncategorized"}
-              onChange={(event) => {
-                const value = event.target.value;
-                onManualCategoryChange(
-                  screenshot.id,
-                  value === "uncategorized" ? null : value
-                );
-              }}
-              aria-label={`Change category for ${screenshot.name}`}
-              className="min-h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer"
-            >
-              <option value="uncategorized">Uncategorized</option>
-              {SCREENSHOT_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+            {renderCategorySelect(!isLarge)}
           </div>
         </div>
 
-        <div className="mt-3.5 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
+        <div
+          className={`${
+            isLarge ? "mt-3.5 pt-3" : "mt-2.5 pt-2.5"
+          } border-t border-line flex flex-wrap items-center justify-between gap-2`}
+        >
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => onPreview(screenshot)}
               aria-label={`Open full preview of ${screenshot.name}`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               <span>Preview</span>
@@ -342,7 +631,7 @@ function ScreenshotCardInner({
                 disabled={isAiBusy}
                 onClick={() => onRetrySingle(screenshot)}
                 aria-label={`Retry AI classification for ${screenshot.name}`}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1.5 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry</span>
@@ -354,10 +643,10 @@ function ScreenshotCardInner({
             type="button"
             onClick={() => onRequestDelete(screenshot)}
             aria-label={`Delete ${screenshot.name}`}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Delete</span>
+            {isLarge && <span>Delete</span>}
           </button>
         </div>
       </div>

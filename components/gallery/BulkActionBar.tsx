@@ -1,50 +1,65 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   CheckSquare,
   Download,
   FolderInput,
-  Gamepad2,
-  Inbox,
-  MessageSquare,
+  Plus,
   Square,
   Trash2,
   X,
 } from "lucide-react";
-import { CATEGORY_IDS } from "@/lib/categories";
+import {
+  ADD_OTHER_CATEGORY_VALUE,
+  type CategoryDefinition,
+} from "@/lib/categories";
 
 interface BulkActionBarProps {
   selectedCount: number;
+  selectedInViewCount: number;
   filteredCount: number;
   allFilteredSelected: boolean;
+  categories: readonly CategoryDefinition[];
   isBusy: boolean;
   onSelectAllFiltered: () => void;
   onClearSelection: () => void;
   onExitSelectionMode: () => void;
   onBulkMove: (categoryId: string | null) => void;
+  onRequestAddCategoryForBulk: () => void;
   onBulkExport: () => void;
   onBulkDelete: () => void;
 }
 
 export function BulkActionBar({
   selectedCount,
+  selectedInViewCount,
   filteredCount,
   allFilteredSelected,
+  categories,
   isBusy,
   onSelectAllFiltered,
   onClearSelection,
   onExitSelectionMode,
   onBulkMove,
+  onRequestAddCategoryForBulk,
   onBulkExport,
   onBulkDelete,
 }: BulkActionBarProps) {
+  const [targetCategory, setTargetCategory] = useState<string>(
+    categories[0]?.id ?? "uncategorized"
+  );
+
+  const builtInCategories = categories.filter((c) => !c.isCustom);
+  const customCategories = categories.filter((c) => c.isCustom);
+  const hiddenSelectedCount = Math.max(0, selectedCount - selectedInViewCount);
+
   return (
     <div
       id="bulk-action-bar"
       role="region"
       aria-label="Bulk screenshot organization"
-      className="rounded-2xl border border-brand-border bg-brand-soft/55 px-4 py-3.5 shadow-[0_1px_2px_rgba(28,32,38,0.04)] space-y-3"
+      className="sticky top-[62px] lg:top-3 z-20 rounded-2xl border border-brand-border bg-surface/95 backdrop-blur-xs px-4 py-3.5 shadow-sm space-y-3"
     >
       {/* Top row: selection count + select all / deselect / exit */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -57,6 +72,12 @@ export function BulkActionBar({
           >
             {selectedCount} selected
           </span>
+
+          {hiddenSelectedCount > 0 && (
+            <span className="text-[11px] text-ink-muted">
+              ({hiddenSelectedCount} outside current filter)
+            </span>
+          )}
 
           <button
             type="button"
@@ -87,7 +108,7 @@ export function BulkActionBar({
               onClick={onClearSelection}
               className="inline-flex min-h-[36px] items-center rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-50 transition-colors cursor-pointer"
             >
-              Deselect all
+              Clear selection
             </button>
           )}
         </div>
@@ -104,45 +125,74 @@ export function BulkActionBar({
         </button>
       </div>
 
-      {/* Bottom row: Move to category + Export Selected + Delete Selected */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pt-2.5 border-t border-brand-border/60">
+      {/* Bottom row: Move to any category + Export Selected + Delete Selected */}
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between pt-2.5 border-t border-line">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary mr-0.5">
+          <label
+            htmlFor="bulk-move-category-select"
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary"
+          >
             <FolderInput className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             <span>Move to:</span>
-          </span>
+          </label>
+
+          <select
+            id="bulk-move-category-select"
+            value={targetCategory}
+            disabled={isBusy}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === ADD_OTHER_CATEGORY_VALUE) {
+                onRequestAddCategoryForBulk();
+                return;
+              }
+              setTargetCategory(value);
+            }}
+            className="min-h-[36px] rounded-xl border border-line-strong bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+          >
+            <option value="uncategorized">Uncategorized</option>
+            <optgroup label="Built-in Categories">
+              {builtInCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </optgroup>
+            {customCategories.length > 0 && (
+              <optgroup label="Custom Categories">
+                {customCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value={ADD_OTHER_CATEGORY_VALUE}>+ Add Other…</option>
+          </select>
 
           <button
             type="button"
-            id="bulk-move-chat-button"
+            id="bulk-move-apply-button"
             disabled={isBusy || selectedCount === 0}
-            onClick={() => onBulkMove(CATEGORY_IDS.chat)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-brand-border bg-surface px-3 py-1.5 text-xs font-medium text-brand hover:bg-brand-soft disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            onClick={() =>
+              onBulkMove(
+                targetCategory === "uncategorized" ? null : targetCategory
+              )
+            }
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-brand px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
-            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Chat Conversations</span>
+            <span>Move ({selectedCount})</span>
           </button>
 
           <button
             type="button"
-            id="bulk-move-gaming-button"
-            disabled={isBusy || selectedCount === 0}
-            onClick={() => onBulkMove(CATEGORY_IDS.gaming)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-sage hover:bg-sage-soft disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            id="bulk-add-other-button"
+            disabled={isBusy}
+            onClick={onRequestAddCategoryForBulk}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-dashed border-line-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:border-brand hover:text-brand disabled:opacity-45 transition-colors cursor-pointer"
           >
-            <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Gaming</span>
-          </button>
-
-          <button
-            type="button"
-            id="bulk-move-uncategorized-button"
-            disabled={isBusy || selectedCount === 0}
-            onClick={() => onBulkMove(null)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Uncategorized</span>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add Other</span>
           </button>
         </div>
 

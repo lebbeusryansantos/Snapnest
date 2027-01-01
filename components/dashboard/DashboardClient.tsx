@@ -1,12 +1,26 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
 import { AIOrganizerBar } from "@/components/ai/AIOrganizerBar";
 import { CategoryCard } from "@/components/dashboard/CategoryCard";
 import { Header } from "@/components/dashboard/Header";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { ExportZipDialog } from "@/components/export/ExportZipDialog";
+import { AddCategoryModal } from "@/components/gallery/AddCategoryModal";
 import {
   DeleteConfirmDialog,
   type DeleteTarget,
@@ -18,20 +32,25 @@ import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { useAIClassification } from "@/hooks/useAIClassification";
 import { useScreenshotLibrary } from "@/hooks/useScreenshotLibrary";
 import {
-  CATEGORY_IDS,
   getCategoryLabel,
-  SCREENSHOT_CATEGORIES,
   UNCATEGORIZED_CATEGORY,
   type GalleryCategoryFilter,
 } from "@/lib/categories";
 import type { ZipExportScope } from "@/lib/export/zip-export";
-import { validateSelectedFiles } from "@/lib/file-validation";
+import { formatFileSize, validateSelectedFiles } from "@/lib/file-validation";
 import {
   DEFAULT_GALLERY_QUERY,
   filterAndSortScreenshots,
+  loadGalleryDensity,
+  loadGalleryViewMode,
+  saveGalleryDensity,
+  saveGalleryViewMode,
+  subscribeGalleryPrefs,
+  type GalleryDensity,
   type GalleryQueryState,
   type GallerySortOption,
   type GallerySourceFilter,
+  type GalleryViewMode,
 } from "@/lib/gallery-filter";
 import type { SaveBatchSummary, ScreenshotRecord } from "@/types/screenshot";
 import type {
@@ -40,6 +59,11 @@ import type {
   RejectedUploadFile,
   SelectedUploadFile,
 } from "@/types/upload";
+
+type AddCategoryIntent =
+  | { kind: "standalone" }
+  | { kind: "single"; screenshotId: string }
+  | { kind: "bulk" };
 
 export function DashboardClient() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -52,9 +76,8 @@ export function DashboardClient() {
     customCategories,
     allCategories,
     uploadSessions,
+    countsByCategory,
     totalCount,
-    chatCount,
-    gamingCount,
     uncategorizedCount,
     populatedCategoryCount,
     eligibleForAiCount,
@@ -74,6 +97,8 @@ export function DashboardClient() {
     setManualCategoryBulk,
     deleteScreenshotById,
     deleteScreenshotsByIds,
+    addCustomCategory,
+    removeCustomCategory,
   } = useScreenshotLibrary();
 
   const {
@@ -104,10 +129,25 @@ export function DashboardClient() {
   const [galleryQuery, setGalleryQuery] = useState<GalleryQueryState>(
     DEFAULT_GALLERY_QUERY
   );
+  const density = useSyncExternalStore<GalleryDensity>(
+    subscribeGalleryPrefs,
+    loadGalleryDensity,
+    () => "medium"
+  );
+  const viewMode = useSyncExternalStore<GalleryViewMode>(
+    subscribeGalleryPrefs,
+    loadGalleryViewMode,
+    () => "grid"
+  );
+  const [showAllCollections, setShowAllCollections] = useState(false);
+
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [isBulkBusy, setIsBulkBusy] = useState(false);
   const [bulkFeedback, setBulkFeedback] = useState<string | null>(null);
+
+  const [addCategoryIntent, setAddCategoryIntent] =
+    useState<AddCategoryIntent | null>(null);
 
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportInitialScope, setExportInitialScope] =
@@ -117,6 +157,44 @@ export function DashboardClient() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [storageEstimate, setStorageEstimate] = useState<{
+    usage: number;
+    quota: number;
+  } | null>(null);
+
+  // Measure browser-reported storage estimate when available (non-blocking, honest).
+  useEffect(() => {
+    let cancelled = false;
+    async function measureStorage() {
+      try {
+        if (
+          typeof navigator === "undefined" ||
+          !navigator.storage ||
+          typeof navigator.storage.estimate !== "function"
+        ) {
+          return;
+        }
+        const estimate = await navigator.storage.estimate();
+        if (
+          !cancelled &&
+          typeof estimate.usage === "number" &&
+          typeof estimate.quota === "number" &&
+          estimate.quota > 0
+        ) {
+          setStorageEstimate({
+            usage: estimate.usage,
+            quota: estimate.quota,
+          });
+        }
+      } catch {
+        // Ignore browsers that restrict StorageManager.estimate().
+      }
+    }
+    void measureStorage();
+    return () => {
+      cancelled = true;
+    };
+  }, [totalCount]);
 
   // Handle navigation actions dispatched by Sidebar / Tablet nav (works even on repeated clicks).
   useEffect(() => {
@@ -174,6 +252,11 @@ export function DashboardClient() {
             ? { ...prev, categoryFilter: "all" }
             : prev
         );
+      } else if (hash === "#collections-section") {
+        collectionsSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       }
     }
 
@@ -186,9 +269,20 @@ export function DashboardClient() {
     };
   }, []);
 
+  const validCategoryIds = useMemo(
+    () => new Set(allCategories.map((c) => c.id)),
+    [allCategories]
+  );
+
   const filteredScreenshots = useMemo(
-    () => filterAndSortScreenshots(screenshots, galleryQuery),
-    [screenshots, galleryQuery]
+    () =>
+      filterAndSortScreenshots(
+        screenshots,
+        galleryQuery,
+        customCategories,
+        validCategoryIds
+      ),
+    [screenshots, galleryQuery, customCategories, validCategoryIds]
   );
 
   // Keep selectedIds synced with still-existing screenshots.
@@ -251,14 +345,14 @@ export function DashboardClient() {
             ? "No screenshots saved yet"
             : `${uploadSessions.length} ${
                 uploadSessions.length === 1 ? "upload session" : "upload sessions"
-              } · Local`,
+              } · ${manuallyReviewedCount} manual`,
         iconName: "screenshots",
       },
       {
         id: "categories",
-        label: "Categories",
+        label: "Active Categories",
         value: populatedCategoryCount,
-        hint: `of ${SCREENSHOT_CATEGORIES.length} active collections populated`,
+        hint: `of ${allCategories.length} categories (${customCategories.length} custom)`,
         iconName: "categories",
       },
       {
@@ -279,46 +373,78 @@ export function DashboardClient() {
     [
       totalCount,
       uploadSessions.length,
+      manuallyReviewedCount,
       populatedCategoryCount,
+      allCategories.length,
+      customCategories.length,
       uncategorizedCount,
       eligibleForAiCount,
     ]
   );
 
-  const collections: Array<
+  const allCollectionCards: Array<
     CategoryPreviewItem & { filterId: GalleryCategoryFilter }
-  > = useMemo(
-    () => [
-      {
-        id: CATEGORY_IDS.chat,
-        filterId: CATEGORY_IDS.chat,
-        name: "Chat Conversations",
-        description: "Messages, DMs, and everyday chat threads.",
-        count: chatCount,
-        accent: "blue",
-        iconName: "chat",
-      },
-      {
-        id: CATEGORY_IDS.gaming,
-        filterId: CATEGORY_IDS.gaming,
-        name: "Gaming",
-        description: "Match results, loadouts, and gameplay highlights.",
-        count: gamingCount,
-        accent: "sage",
-        iconName: "gaming",
-      },
-      {
-        id: "uncategorized",
-        filterId: UNCATEGORIZED_CATEGORY.filterId,
-        name: UNCATEGORIZED_CATEGORY.name,
-        description: UNCATEGORIZED_CATEGORY.description,
-        count: uncategorizedCount,
-        accent: UNCATEGORIZED_CATEGORY.accent,
-        iconName: UNCATEGORIZED_CATEGORY.iconName,
-      },
-    ],
-    [chatCount, gamingCount, uncategorizedCount]
-  );
+  > = useMemo(() => {
+    const items: Array<
+      CategoryPreviewItem & { filterId: GalleryCategoryFilter }
+    > = allCategories.map((category) => ({
+      id: category.id,
+      filterId: category.id,
+      name: category.name,
+      description: category.description,
+      count: countsByCategory[category.id] ?? 0,
+      accent: category.accent,
+      iconName: category.iconName,
+      isCustom: category.isCustom,
+    }));
+
+    items.push({
+      id: "uncategorized",
+      filterId: UNCATEGORIZED_CATEGORY.filterId,
+      name: UNCATEGORIZED_CATEGORY.name,
+      description: UNCATEGORIZED_CATEGORY.description,
+      count: uncategorizedCount,
+      accent: UNCATEGORIZED_CATEGORY.accent,
+      iconName: UNCATEGORIZED_CATEGORY.iconName,
+    });
+
+    return items;
+  }, [allCategories, countsByCategory, uncategorizedCount]);
+
+  // Display populated collections (or top 6 built-ins when empty) by default to
+  // keep the overview calm, with a 1-click toggle to reveal every category.
+  const visibleCollectionCards = useMemo(() => {
+    if (showAllCollections) return allCollectionCards;
+
+    const populated = allCollectionCards.filter(
+      (item) =>
+        item.count > 0 ||
+        item.isCustom ||
+        item.filterId === "uncategorized" ||
+        galleryQuery.categoryFilter === item.filterId
+    );
+
+    if (populated.length <= 1) {
+      // Empty library: show first 5 representative categories + Uncategorized
+      return [
+        ...allCollectionCards.slice(0, 5),
+        allCollectionCards[allCollectionCards.length - 1],
+      ];
+    }
+
+    return populated;
+  }, [showAllCollections, allCollectionCards, galleryQuery.categoryFilter]);
+
+  const hiddenCollectionCount =
+    allCollectionCards.length - visibleCollectionCards.length;
+
+  const handleDensityChange = useCallback((next: GalleryDensity) => {
+    saveGalleryDensity(next);
+  }, []);
+
+  const handleViewModeChange = useCallback((next: GalleryViewMode) => {
+    saveGalleryViewMode(next);
+  }, []);
 
   const handleTriggerUpload = useCallback(() => {
     uploadSectionRef.current?.scrollIntoView({
@@ -384,8 +510,6 @@ export function DashboardClient() {
     setSelectedFiles(remainingFailedFiles);
     setSaveSummary(summary);
 
-    // Original image save is always independent of AI availability.
-    // Only auto-classify if the user explicitly opted in AND the model is already loaded.
     if (newlySavedRecords.length > 0) {
       void classifyNewlySaved(newlySavedRecords);
     }
@@ -502,7 +626,7 @@ export function DashboardClient() {
 
       try {
         const updated = await setManualCategoryBulk(ids, categoryId);
-        const label = getCategoryLabel(categoryId);
+        const label = getCategoryLabel(categoryId, customCategories);
         setBulkFeedback(
           `Moved ${updated.length} ${
             updated.length === 1 ? "screenshot" : "screenshots"
@@ -519,7 +643,56 @@ export function DashboardClient() {
         setIsBulkBusy(false);
       }
     },
-    [validSelectedIds, isBulkBusy, setManualCategoryBulk]
+    [validSelectedIds, isBulkBusy, setManualCategoryBulk, customCategories]
+  );
+
+  const handleCreateCustomCategory = useCallback(
+    async (name: string) => {
+      const created = await addCustomCategory(name);
+      const intent = addCategoryIntent;
+
+      if (intent?.kind === "single") {
+        await setManualCategory(intent.screenshotId, created.id);
+        setBulkFeedback(
+          `Created "${created.name}" and assigned it to your screenshot (manually reviewed).`
+        );
+      } else if (intent?.kind === "bulk" && validSelectedIds.size > 0) {
+        const ids = Array.from(validSelectedIds);
+        const updated = await setManualCategoryBulk(ids, created.id);
+        setBulkFeedback(
+          `Created "${created.name}" and moved ${updated.length} ${
+            updated.length === 1 ? "screenshot" : "screenshots"
+          } into it.`
+        );
+        setSelectedIds(new Set());
+      } else {
+        setBulkFeedback(`Created custom category "${created.name}".`);
+      }
+    },
+    [
+      addCustomCategory,
+      addCategoryIntent,
+      setManualCategory,
+      setManualCategoryBulk,
+      validSelectedIds,
+    ]
+  );
+
+  const handleDeleteCustomCategory = useCallback(
+    async (categoryId: string, reassignToCategoryId?: string | null) => {
+      await removeCustomCategory(
+        categoryId,
+        reassignToCategoryId !== undefined
+          ? { reassignToCategoryId }
+          : undefined
+      );
+      setGalleryQuery((prev) =>
+        prev.categoryFilter === categoryId
+          ? { ...prev, categoryFilter: "all" }
+          : prev
+      );
+    },
+    [removeCustomCategory]
   );
 
   const handleRequestSingleDelete = useCallback(
@@ -597,6 +770,22 @@ export function DashboardClient() {
         ? "all"
         : galleryQuery.categoryFilter;
 
+  const addCategoryContextLabel = useMemo(() => {
+    if (!addCategoryIntent) return null;
+    if (addCategoryIntent.kind === "single") {
+      const target = screenshots.find(
+        (s) => s.id === addCategoryIntent.screenshotId
+      );
+      return target
+        ? `Will be applied to "${target.name}" immediately.`
+        : null;
+    }
+    if (addCategoryIntent.kind === "bulk" && validSelectedIds.size > 0) {
+      return `Will be applied to all ${validSelectedIds.size} selected screenshots.`;
+    }
+    return null;
+  }, [addCategoryIntent, screenshots, validSelectedIds.size]);
+
   return (
     <div className="space-y-8">
       <Header
@@ -635,7 +824,7 @@ export function DashboardClient() {
 
       {/* Overview statistics */}
       <section aria-labelledby="overview-stats-heading">
-        <div className="mb-3.5 flex items-center justify-between gap-2">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
           <h2
             id="overview-stats-heading"
             className="text-sm font-semibold text-ink"
@@ -644,6 +833,9 @@ export function DashboardClient() {
           </h2>
           <span className="text-xs text-ink-muted">
             Local library · IndexedDB
+            {storageEstimate
+              ? ` · ~${formatFileSize(storageEstimate.usage)} browser storage used`
+              : ""}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -678,29 +870,70 @@ export function DashboardClient() {
         onDismissError={dismissError}
       />
 
-      {/* Functional collections (clickable filters) */}
+      {/* Functional collections (clickable filters across built-in + custom categories) */}
       <section
         ref={collectionsSectionRef}
         id="collections-section"
         aria-labelledby="collections-heading"
-        className="scroll-mt-20"
+        className="scroll-mt-20 space-y-3.5"
       >
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2
-            id="collections-heading"
-            className="text-sm font-semibold text-ink"
-          >
-            Your Collections
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Click a collection to filter your screenshots below
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="collections-heading"
+              className="text-sm font-semibold text-ink"
+            >
+              Your Collections
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Click any category to filter your library below
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="collections-add-category-button"
+              onClick={() => setAddCategoryIntent({ kind: "standalone" })}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span>
+                {customCategories.length > 0
+                  ? `Custom categories (${customCategories.length})`
+                  : "Add custom category"}
+              </span>
+            </button>
+
+            {(hiddenCollectionCount > 0 || showAllCollections) && (
+              <button
+                type="button"
+                id="toggle-all-collections-button"
+                onClick={() => setShowAllCollections((prev) => !prev)}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              >
+                {showAllCollections ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Show active only</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Show all {allCollectionCards.length}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {collections.map((category) => (
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleCollectionCards.map((category) => (
             <CategoryCard
               key={category.id}
               category={category}
+              compact={visibleCollectionCards.length > 6}
               isSelected={galleryQuery.categoryFilter === category.filterId}
               onSelect={() => handleSelectCollectionCard(category.filterId)}
             />
@@ -749,7 +982,7 @@ export function DashboardClient() {
         />
       </section>
 
-      {/* Saved screenshot gallery with sessions, search, bulk controls, filters & sorting */}
+      {/* Saved screenshot gallery with sessions, density, view mode, search, bulk controls, filters & sorting */}
       <section
         ref={gallerySectionRef}
         id="screenshot-gallery"
@@ -775,15 +1008,15 @@ export function DashboardClient() {
 
         <ScreenshotGrid
           totalCount={totalCount}
+          uncategorizedCount={uncategorizedCount}
           filteredScreenshots={filteredScreenshots}
+          categories={allCategories}
+          customCategories={customCategories}
+          countsByCategory={countsByCategory}
           uploadSessions={uploadSessions}
           query={galleryQuery}
-          counts={{
-            all: totalCount,
-            chat: chatCount,
-            gaming: gamingCount,
-            uncategorized: uncategorizedCount,
-          }}
+          density={density}
+          viewMode={viewMode}
           stagedCount={selectedFiles.length}
           isLoading={isLoading}
           isAiBusy={isClassifying}
@@ -792,12 +1025,15 @@ export function DashboardClient() {
           selectedIds={validSelectedIds}
           bulkFeedback={bulkFeedback}
           onDismissBulkFeedback={() => setBulkFeedback(null)}
+          onDensityChange={handleDensityChange}
+          onViewModeChange={handleViewModeChange}
           onToggleSelectionMode={handleToggleSelectionMode}
           onToggleSelect={handleToggleSelect}
           onSelectAllFiltered={handleSelectAllFiltered}
           onClearSelection={handleClearSelection}
           onExitSelectionMode={handleExitSelectionMode}
           onBulkMove={(catId) => void handleBulkMove(catId)}
+          onRequestAddCategory={(intent) => setAddCategoryIntent(intent)}
           onBulkExport={() => handleOpenExportDialog("selected")}
           onBulkDelete={handleRequestBulkDelete}
           onOpenExport={() =>
@@ -836,9 +1072,24 @@ export function DashboardClient() {
         onManualCategoryChange={(id, catId) =>
           void handleManualCategoryChange(id, catId)
         }
+        onRequestAddCategory={(screenshotId) =>
+          setAddCategoryIntent({ kind: "single", screenshotId })
+        }
         onReclassifySingle={(record, options) =>
           void reclassifySingle(record, options)
         }
+      />
+
+      {/* Custom category creation & management modal */}
+      <AddCategoryModal
+        isOpen={addCategoryIntent !== null}
+        customCategories={customCategories}
+        allCategories={allCategories}
+        countsByCategory={countsByCategory}
+        contextLabel={addCategoryContextLabel}
+        onClose={() => setAddCategoryIntent(null)}
+        onCreateCategory={handleCreateCustomCategory}
+        onDeleteCategory={handleDeleteCustomCategory}
       />
 
       {/* Export ZIP modal */}
@@ -846,6 +1097,8 @@ export function DashboardClient() {
         isOpen={exportDialogOpen}
         initialScope={exportInitialScope}
         screenshots={screenshots}
+        categories={allCategories}
+        customCategories={customCategories}
         selectedIds={validSelectedIds}
         onClose={() => setExportDialogOpen(false)}
       />

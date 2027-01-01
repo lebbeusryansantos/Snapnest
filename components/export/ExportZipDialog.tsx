@@ -1,27 +1,31 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   Download,
   FolderArchive,
+  Info,
   Loader2,
   X,
 } from "lucide-react";
-import { CATEGORY_IDS } from "@/lib/categories";
+import type { CategoryDefinition } from "@/lib/categories";
 import {
   buildScreenshotsZipBlob,
   triggerZipDownload,
   type ZipExportProgress,
   type ZipExportScope,
 } from "@/lib/export/zip-export";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import { formatFileSize } from "@/lib/file-validation";
+import type { CustomCategoryRecord, ScreenshotRecord } from "@/types/screenshot";
 
 interface ExportZipDialogProps {
   isOpen: boolean;
   initialScope?: ZipExportScope;
   screenshots: readonly ScreenshotRecord[];
+  categories: readonly CategoryDefinition[];
+  customCategories: readonly CustomCategoryRecord[];
   selectedIds: ReadonlySet<string>;
   onClose: () => void;
 }
@@ -29,13 +33,20 @@ interface ExportZipDialogProps {
 interface ExportDialogInnerProps {
   initialScope: ZipExportScope;
   screenshots: readonly ScreenshotRecord[];
+  categories: readonly CategoryDefinition[];
+  customCategories: readonly CustomCategoryRecord[];
   selectedIds: ReadonlySet<string>;
   onClose: () => void;
 }
 
+const LARGE_EXPORT_COUNT_WARNING = 150;
+const LARGE_EXPORT_BYTES_WARNING = 150 * 1024 * 1024;
+
 function ExportZipDialogInner({
   initialScope,
   screenshots,
+  categories,
+  customCategories,
   selectedIds,
   onClose,
 }: ExportDialogInnerProps) {
@@ -58,21 +69,58 @@ function ExportZipDialogInner({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isExporting, onClose]);
 
-  const scopeItems: Record<ZipExportScope, ScreenshotRecord[]> = {
-    all: [...screenshots],
-    "chat-conversations": screenshots.filter(
-      (s) => s.categoryId === CATEGORY_IDS.chat
-    ),
-    gaming: screenshots.filter((s) => s.categoryId === CATEGORY_IDS.gaming),
-    uncategorized: screenshots.filter((s) => s.categoryId === null),
-    selected: screenshots.filter((s) => selectedIds.has(s.id)),
-  };
+  const validCategoryIds = useMemo(
+    () => new Set(categories.map((c) => c.id)),
+    [categories]
+  );
 
-  const targetRecords = scopeItems[scope];
+  const groupedByScope = useMemo(() => {
+    const map = new Map<string, ScreenshotRecord[]>();
+    map.set("all", [...screenshots]);
+    map.set(
+      "selected",
+      screenshots.filter((s) => selectedIds.has(s.id))
+    );
+    map.set(
+      "uncategorized",
+      screenshots.filter(
+        (s) => s.categoryId === null || !validCategoryIds.has(s.categoryId)
+      )
+    );
+
+    for (const category of categories) {
+      map.set(category.id, []);
+    }
+    for (const s of screenshots) {
+      if (s.categoryId && map.has(s.categoryId)) {
+        map.get(s.categoryId)!.push(s);
+      }
+    }
+    return map;
+  }, [screenshots, categories, selectedIds, validCategoryIds]);
+
+  const targetRecords = useMemo(
+    () => groupedByScope.get(scope) ?? [],
+    [groupedByScope, scope]
+  );
+  const estimatedBytes = useMemo(
+    () => targetRecords.reduce((sum, item) => sum + item.fileSize, 0),
+    [targetRecords]
+  );
+  const isLargeExport =
+    targetRecords.length >= LARGE_EXPORT_COUNT_WARNING ||
+    estimatedBytes >= LARGE_EXPORT_BYTES_WARNING;
+
   const progressPercent =
     progress && progress.total > 0
       ? Math.round((progress.processed / progress.total) * 100)
       : 0;
+
+  const populatedCategories = categories.filter(
+    (category) =>
+      (groupedByScope.get(category.id)?.length ?? 0) > 0 ||
+      scope === category.id
+  );
 
   const scopeOptions: Array<{
     id: ZipExportScope;
@@ -84,8 +132,8 @@ function ExportZipDialogInner({
       id: "all",
       label: "Entire library",
       description:
-        "Exports all screenshots organized into Chat Conversations/, Gaming/, and Uncategorized/ folders.",
-      count: scopeItems.all.length,
+        "Exports all screenshots organized into built-in, custom, and Uncategorized folders.",
+      count: groupedByScope.get("all")?.length ?? 0,
     },
     ...(selectedIds.size > 0
       ? [
@@ -94,27 +142,21 @@ function ExportZipDialogInner({
             label: "Selected screenshots",
             description:
               "Exports only the screenshots currently checked in the gallery.",
-            count: scopeItems.selected.length,
+            count: groupedByScope.get("selected")?.length ?? 0,
           },
         ]
       : []),
-    {
-      id: "chat-conversations",
-      label: "Chat Conversations",
-      description: "Only screenshots assigned to Chat Conversations.",
-      count: scopeItems["chat-conversations"].length,
-    },
-    {
-      id: "gaming",
-      label: "Gaming",
-      description: "Only screenshots assigned to Gaming.",
-      count: scopeItems.gaming.length,
-    },
+    ...populatedCategories.map((category) => ({
+      id: category.id,
+      label: category.isCustom ? `${category.name} (Custom)` : category.name,
+      description: `Only screenshots assigned to ${category.name}.`,
+      count: groupedByScope.get(category.id)?.length ?? 0,
+    })),
     {
       id: "uncategorized",
       label: "Uncategorized",
       description: "Only screenshots currently in Uncategorized.",
-      count: scopeItems.uncategorized.length,
+      count: groupedByScope.get("uncategorized")?.length ?? 0,
     },
   ];
 
@@ -135,6 +177,7 @@ function ExportZipDialogInner({
     try {
       const result = await buildScreenshotsZipBlob(targetRecords, {
         scope,
+        customCategories,
         onProgress: (next) => setProgress(next),
       });
 
@@ -150,7 +193,7 @@ function ExportZipDialogInner({
       setSuccessMessage(
         `Downloaded ${result.archiveName} with ${result.exportedCount} original ${
           result.exportedCount === 1 ? "screenshot" : "screenshots"
-        }.${skippedNote}`
+        } (${formatFileSize(result.blob.size)}).${skippedNote}`
       );
     } catch (error) {
       setErrorMessage(
@@ -273,6 +316,25 @@ function ExportZipDialogInner({
             </fieldset>
           )}
 
+          {/* Large export guidance */}
+          {targetRecords.length > 0 && isLargeExport && !isExporting && (
+            <div className="flex items-start gap-2 rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-xs text-ink-secondary">
+              <Info
+                className="h-4 w-4 shrink-0 mt-0.5 text-brand"
+                aria-hidden="true"
+              />
+              <span>
+                This export includes{" "}
+                <span className="font-medium text-ink">
+                  {targetRecords.length} original files (~
+                  {formatFileSize(estimatedBytes)})
+                </span>
+                . Packaging runs locally in browser memory — on mobile or
+                low-RAM devices, exporting one category at a time is faster.
+              </span>
+            </div>
+          )}
+
           {/* Export progress */}
           {isExporting && progress && (
             <div
@@ -341,34 +403,42 @@ function ExportZipDialogInner({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-canvas/60 px-5 py-3.5">
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={onClose}
-            className="rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            Close
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line bg-canvas/60 px-5 py-3.5">
+          <span className="text-xs font-mono text-ink-muted">
+            {targetRecords.length > 0
+              ? `Est. ~${formatFileSize(estimatedBytes)}`
+              : ""}
+          </span>
 
-          <button
-            type="button"
-            id="confirm-export-zip-button"
-            disabled={isExporting || targetRecords.length === 0}
-            onClick={() => void handleExport()}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {isExporting
-                ? "Creating ZIP…"
-                : `Download ZIP (${targetRecords.length})`}
-            </span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={onClose}
+              className="rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              Close
+            </button>
+
+            <button
+              type="button"
+              id="confirm-export-zip-button"
+              disabled={isExporting || targetRecords.length === 0}
+              onClick={() => void handleExport()}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              {isExporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {isExporting
+                  ? "Creating ZIP…"
+                  : `Download ZIP (${targetRecords.length})`}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -379,6 +449,8 @@ export function ExportZipDialog({
   isOpen,
   initialScope = "all",
   screenshots,
+  categories,
+  customCategories,
   selectedIds,
   onClose,
 }: ExportZipDialogProps) {
@@ -389,6 +461,8 @@ export function ExportZipDialog({
       key={`${initialScope}-${selectedIds.size}`}
       initialScope={initialScope}
       screenshots={screenshots}
+      categories={categories}
+      customCategories={customCategories}
       selectedIds={selectedIds}
       onClose={onClose}
     />
