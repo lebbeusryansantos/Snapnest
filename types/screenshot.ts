@@ -7,6 +7,21 @@ export type ClassificationStatus =
 
 export type ClassificationSource = "ai" | "manual";
 
+export interface UploadSessionRecord {
+  id: string;
+  createdAt: number;
+  initialCount: number;
+}
+
+export const LEGACY_SESSION_FILTER_ID = "legacy";
+
+export interface UploadSessionSummary {
+  id: string;
+  createdAt: number | null;
+  count: number;
+  isLegacy: boolean;
+}
+
 export interface ScreenshotRecord {
   id: string;
   name: string;
@@ -30,6 +45,9 @@ export interface ScreenshotRecord {
   classificationError?: string | null;
   processingOwnerId?: string | null;
   processingLeaseExpiresAt?: number | null;
+  // Phase 05B upload session metadata (distinct from original file lastModified)
+  uploadSessionId?: string | null;
+  uploadSessionCreatedAt?: number | null;
 }
 
 export interface ImageBlobRecord {
@@ -92,6 +110,7 @@ export interface SaveBatchSummary {
   thumbnailFallbacks: number;
   failures: SaveBatchFailure[];
   quotaExceeded: boolean;
+  uploadSessionId?: string | null;
 }
 
 export type AIExecutionBackend = "webgpu" | "wasm";
@@ -126,8 +145,9 @@ export interface ClassificationBatchSummary {
 }
 
 /**
- * Safely normalizes Phase 02 or Phase 03 records so callers always observe
- * consistent classification metadata without mutating stored blobs.
+ * Safely normalizes Phase 02, Phase 03, or Phase 05B records so callers always
+ * observe consistent classification and upload session metadata without
+ * mutating stored image blobs.
  */
 export function normalizeScreenshotRecord(
   record: ScreenshotRecord
@@ -150,5 +170,7 @@ export function normalizeScreenshotRecord(
     classificationError: record.classificationError ?? null,
     processingOwnerId: record.processingOwnerId ?? null,
     processingLeaseExpiresAt: record.processingLeaseExpiresAt ?? null,
+    uploadSessionId: record.uploadSessionId ?? null,
+    uploadSessionCreatedAt: record.uploadSessionCreatedAt ?? null,
   };
 }

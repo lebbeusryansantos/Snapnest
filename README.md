@@ -4,30 +4,25 @@
 
 Snapnest is a personal, local-first screenshot organizer designed to help you collect, organize, and rediscover screenshots without clutter.
 
-## Current Status — Phase 04 (Search, Filtering & Refinement)
+## Current Status — Phase 05B (Smart Organization, ZIP Export & Upload Sessions)
 
-Phase 04 builds on Phases 01–03 (plus Phase 03.2 lease renewal and ownership race protection) with instant client-side search, status filtering, sorting, and lightbox keyboard navigation.
+Phase 05B makes Snapnest genuinely practical for organizing large screenshot collections even without relying on AI: browser-local ZIP export into category folders, multi-select bulk categorization and bulk deletion, timestamped upload sessions, and responsive touch-friendly UX across desktop, iPad, and mobile.
 
-### Implemented in Phases 01–04
+### Implemented in Phases 01–05B
 
 - Snapnest branding, custom SVG logo, and calm neutral design tokens
-- Responsive application shell (desktop sidebar, tablet compact top navigation, mobile drawer)
+- Responsive application shell tested across desktop, laptop, iPad/tablet, and mobile viewports
 - Multi-file drag-and-drop and file picker supporting `PNG`, `JPG`, `JPEG`, and `WEBP`
 - Duplicate detection (`name::size::lastModified`) across staged selections and saved screenshots
-- Explicit **Save Screenshots** workflow with non-blocking batch processing and live progress feedback
+- Explicit **Save Screenshots** workflow creating timestamped **Upload Sessions** (`snapnest-db` v3) distinguishable even when imports occur seconds apart
 - Local thumbnail generation (`<= 320×320px`) stored separately from original full-resolution blobs
-- Non-destructive IndexedDB schema (`snapnest-db` v2) with `screenshots`, `imageBlobs`, and `thumbnails` object stores
-- Browser-based CLIP zero-shot classification (`Xenova/clip-vit-base-patch32`) running in a Web Worker with WebGPU acceleration and WASM CPU fallback
-- Neutral anchor prompts plus configurable score threshold (`minMatchScore`) and margin (`minScoreMargin`) in `lib/categories.ts` so uncertain screenshots remain Uncategorized
-- Explicit **Organize with AI** batch action with live progress, cancellation, retry of failed items, opt-in auto-classification for new uploads, and renewable multi-tab processing leases with owner verification
-- Manual category corrections (`Chat Conversations`, `Gaming`, `Uncategorized`) protected from all intermediate and final AI status writes
-- Live dashboard counts, clickable collection cards, instant filename/category/format search, status filtering (`All`, `AI classified`, `Manually reviewed`, `Pending AI`, `Failed AI`), sorting (newest/oldest, A–Z/Z–A, largest/smallest), on-demand full-resolution preview with `←` / `→` keyboard browsing, and transactional deletion
+- Non-destructive IndexedDB schema (`snapnest-db` v3) with `screenshots`, `imageBlobs`, `thumbnails`, and `uploadSessions` object stores
+- Browser-based CLIP zero-shot classification (`Xenova/clip-vit-base-patch32`) running in a Web Worker with WebGPU acceleration, WASM CPU fallback, cancellation, retry, and renewable multi-tab processing leases
+- Individual and **bulk manual organization** (multi-select cards, Select All in filtered view, bulk move to `Chat Conversations` / `Gaming` / `Uncategorized`, and confirmed bulk deletion), with manual decisions protected from all intermediate and final AI status updates
+- **Browser-local ZIP export** (`fflate` STORE mode) packaging original full-resolution screenshots into `Chat Conversations/`, `Gaming/`, and `Uncategorized/` folders with automatic duplicate filename disambiguation (`image (1).png`) and export progress
+- Instant filename/category/format search, upload session filtering, classification status filtering, 6 natural sort modes, and on-demand full-resolution preview with `←` / `→` keyboard browsing
 
-> **Privacy & local storage notice**: All screenshots and inference stay locally in your browser. The first time you run **Organize with AI**, an internet connection is required to download the quantized ONNX CLIP model weights (~126–154 MB) from Hugging Face Hub into the browser Cache API. Cached model files may need to be downloaded again if browser storage is cleared or evicted. Browser storage is local to your device and is not a permanent cloud backup.
-
-### Planned for Later Phases (Not Yet Implemented)
-
-- **Phase 05**: Final end-to-end real-machine testing, production deployment, and limitation documentation
+> **Privacy & local storage notice**: All screenshots, ZIP creation, and AI inference stay locally in your browser. The first time you run **Organize with AI**, an internet connection is required to download the quantized ONNX CLIP model weights (~126–154 MB) from Hugging Face Hub into the browser Cache API. Cached model files may need to be downloaded again if browser storage is cleared or evicted. Browser storage is local to your device and is not a permanent cloud backup.
 
 ## Tech Stack
 
@@ -36,6 +31,7 @@ Phase 04 builds on Phases 01–03 (plus Phase 03.2 lease renewal and ownership r
 - Tailwind CSS
 - Lucide React icons
 - IndexedDB (browser-local persistence)
+- `fflate` (browser-local lossless ZIP creation)
 - Hugging Face Transformers.js (`@huggingface/transformers`)
 
 ## Development

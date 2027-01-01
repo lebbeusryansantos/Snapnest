@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { SearchX } from "lucide-react";
+import { CheckCircle2, SearchX, X } from "lucide-react";
+import { BulkActionBar } from "@/components/gallery/BulkActionBar";
 import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
 import { GalleryToolbar } from "@/components/gallery/GalleryToolbar";
 import { ScreenshotCard } from "@/components/gallery/ScreenshotCard";
+import { UploadSessionsBar } from "@/components/gallery/UploadSessionsBar";
 import type { GalleryCategoryFilter } from "@/lib/categories";
 import {
   hasActiveGalleryFilters,
@@ -12,13 +14,14 @@ import {
   type GallerySortOption,
   type GallerySourceFilter,
 } from "@/lib/gallery-filter";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import type { ScreenshotRecord, UploadSessionSummary } from "@/types/screenshot";
 
 const PAGE_SIZE = 36;
 
 interface ScreenshotGridProps {
   totalCount: number;
   filteredScreenshots: ScreenshotRecord[];
+  uploadSessions: readonly UploadSessionSummary[];
   query: GalleryQueryState;
   counts: {
     all: number;
@@ -29,9 +32,24 @@ interface ScreenshotGridProps {
   stagedCount: number;
   isLoading: boolean;
   isAiBusy: boolean;
+  isBulkBusy: boolean;
+  selectionMode: boolean;
+  selectedIds: ReadonlySet<string>;
+  bulkFeedback: string | null;
+  onDismissBulkFeedback: () => void;
+  onToggleSelectionMode: () => void;
+  onToggleSelect: (screenshotId: string) => void;
+  onSelectAllFiltered: () => void;
+  onClearSelection: () => void;
+  onExitSelectionMode: () => void;
+  onBulkMove: (categoryId: string | null) => void;
+  onBulkExport: () => void;
+  onBulkDelete: () => void;
+  onOpenExport: () => void;
   onSearchChange: (value: string) => void;
   onCategoryChange: (filter: GalleryCategoryFilter) => void;
   onSourceChange: (filter: GallerySourceFilter) => void;
+  onSessionChange: (sessionId: string) => void;
   onSortChange: (sortBy: GallerySortOption) => void;
   onResetFilters: () => void;
   onUploadClick: () => void;
@@ -47,14 +65,30 @@ interface ScreenshotGridProps {
 export function ScreenshotGrid({
   totalCount,
   filteredScreenshots,
+  uploadSessions,
   query,
   counts,
   stagedCount,
   isLoading,
   isAiBusy,
+  isBulkBusy,
+  selectionMode,
+  selectedIds,
+  bulkFeedback,
+  onDismissBulkFeedback,
+  onToggleSelectionMode,
+  onToggleSelect,
+  onSelectAllFiltered,
+  onClearSelection,
+  onExitSelectionMode,
+  onBulkMove,
+  onBulkExport,
+  onBulkDelete,
+  onOpenExport,
   onSearchChange,
   onCategoryChange,
   onSourceChange,
+  onSessionChange,
   onSortChange,
   onResetFilters,
   onUploadClick,
@@ -73,7 +107,7 @@ export function ScreenshotGrid({
     return (
       <div
         aria-label="Loading saved screenshots"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {[0, 1, 2].map((index) => (
           <div
@@ -112,12 +146,29 @@ export function ScreenshotGrid({
   const trimmedSearch = query.searchQuery.trim();
   const filtersActive = hasActiveGalleryFilters(query);
 
+  const allFilteredSelected =
+    filteredScreenshots.length > 0 &&
+    filteredScreenshots.every((item) => selectedIds.has(item.id));
+
   return (
     <div id="screenshot-gallery-grid" className="space-y-4">
+      <UploadSessionsBar
+        sessions={uploadSessions}
+        activeSessionId={query.sessionFilter}
+        totalCount={totalCount}
+        onSelectSession={(sessionId) => {
+          resetPagination();
+          onSessionChange(sessionId);
+        }}
+      />
+
       <GalleryToolbar
         query={query}
         counts={counts}
         filteredCount={filteredScreenshots.length}
+        selectionMode={selectionMode}
+        onToggleSelectionMode={onToggleSelectionMode}
+        onOpenExport={onOpenExport}
         onSearchChange={(val) => {
           resetPagination();
           onSearchChange(val);
@@ -140,6 +191,43 @@ export function ScreenshotGrid({
         }}
       />
 
+      {(selectionMode || selectedIds.size > 0) && (
+        <BulkActionBar
+          selectedCount={selectedIds.size}
+          filteredCount={filteredScreenshots.length}
+          allFilteredSelected={allFilteredSelected}
+          isBusy={isBulkBusy}
+          onSelectAllFiltered={onSelectAllFiltered}
+          onClearSelection={onClearSelection}
+          onExitSelectionMode={onExitSelectionMode}
+          onBulkMove={onBulkMove}
+          onBulkExport={onBulkExport}
+          onBulkDelete={onBulkDelete}
+        />
+      )}
+
+      {bulkFeedback && (
+        <div
+          id="bulk-feedback-banner"
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sage-soft px-4 py-2.5 text-xs font-medium text-sage"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{bulkFeedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onDismissBulkFeedback}
+            aria-label="Dismiss update message"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {filteredScreenshots.length === 0 ? (
         <div
           id="gallery-no-matches"
@@ -158,7 +246,7 @@ export function ScreenshotGrid({
           </p>
           <p className="mt-1 text-xs text-ink-secondary">
             {filtersActive
-              ? "Try adjusting your search terms, category tab, or status filter."
+              ? "Try adjusting your search terms, upload session, category tab, or status filter."
               : "Run Organize with AI or manually assign screenshots from your collection."}
           </p>
           <button
@@ -167,18 +255,21 @@ export function ScreenshotGrid({
               resetPagination();
               onResetFilters();
             }}
-            className="mt-4 inline-flex items-center justify-center rounded-xl border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
           >
             Show all screenshots ({counts.all})
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibleScreenshots.map((screenshot) => (
               <ScreenshotCard
                 key={screenshot.id}
                 screenshot={screenshot}
+                isSelected={selectedIds.has(screenshot.id)}
+                selectionMode={selectionMode}
+                onToggleSelect={onToggleSelect}
                 onPreview={onPreview}
                 onRequestDelete={onRequestDelete}
                 onManualCategoryChange={onManualCategoryChange}
@@ -198,7 +289,7 @@ export function ScreenshotGrid({
                 type="button"
                 id="load-more-screenshots-button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="inline-flex items-center justify-center rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 Show more ({Math.min(PAGE_SIZE, remainingCount)} of{" "}
                 {remainingCount} remaining)

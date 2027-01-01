@@ -5,12 +5,13 @@ import {
 } from "@/types/screenshot";
 
 export const SNAPNEST_DB_NAME = "snapnest-db";
-export const SNAPNEST_DB_VERSION = 2;
+export const SNAPNEST_DB_VERSION = 3;
 
 export const SNAPNEST_STORES = {
   screenshots: "screenshots",
   imageBlobs: "imageBlobs",
   thumbnails: "thumbnails",
+  uploadSessions: "uploadSessions",
 } as const;
 
 export const SCREENSHOT_INDEXES = {
@@ -18,6 +19,11 @@ export const SCREENSHOT_INDEXES = {
   byCategoryId: "by_categoryId",
   byFileKey: "by_fileKey",
   byClassificationStatus: "by_classificationStatus",
+  byUploadSessionId: "by_uploadSessionId",
+} as const;
+
+export const UPLOAD_SESSION_INDEXES = {
+  byCreatedAt: "by_createdAt",
 } as const;
 
 export const BLOB_INDEXES = {
@@ -173,19 +179,46 @@ export function openSnapnestDB(): Promise<IDBDatabase> {
             { unique: false }
           );
         }
+      }
 
-        // Preserve all existing Phase 02 records and blobs while adding Phase 03 defaults
-        if (event.oldVersion > 0) {
-          const cursorRequest = screenshotsStore.openCursor();
-          cursorRequest.onsuccess = () => {
-            const cursor = cursorRequest.result;
-            if (!cursor) return;
-            const existing = cursor.value as ScreenshotRecord;
-            const migrated = normalizeScreenshotRecord(existing);
-            cursor.update(migrated);
-            cursor.continue();
-          };
+      // Version 3: non-destructive upload sessions store & index
+      if (event.oldVersion < 3) {
+        if (
+          !screenshotsStore.indexNames.contains(
+            SCREENSHOT_INDEXES.byUploadSessionId
+          )
+        ) {
+          screenshotsStore.createIndex(
+            SCREENSHOT_INDEXES.byUploadSessionId,
+            "uploadSessionId",
+            { unique: false }
+          );
         }
+
+        if (!db.objectStoreNames.contains(SNAPNEST_STORES.uploadSessions)) {
+          const sessionsStore = db.createObjectStore(
+            SNAPNEST_STORES.uploadSessions,
+            { keyPath: "id" }
+          );
+          sessionsStore.createIndex(
+            UPLOAD_SESSION_INDEXES.byCreatedAt,
+            "createdAt",
+            { unique: false }
+          );
+        }
+      }
+
+      // Preserve all existing records and blobs while normalizing missing fields in-place
+      if (event.oldVersion > 0 && event.oldVersion < SNAPNEST_DB_VERSION) {
+        const cursorRequest = screenshotsStore.openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor) return;
+          const existing = cursor.value as ScreenshotRecord;
+          const migrated = normalizeScreenshotRecord(existing);
+          cursor.update(migrated);
+          cursor.continue();
+        };
       }
     };
 

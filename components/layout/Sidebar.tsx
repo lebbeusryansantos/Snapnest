@@ -1,23 +1,23 @@
+"use client";
+
 import React from "react";
 import {
+  Download,
   Folders,
   HardDrive,
   Images,
   Inbox,
   LayoutGrid,
-  Settings,
   X,
 } from "lucide-react";
 import { SnapnestLogo } from "@/components/ui/SnapnestLogo";
 
 interface NavItemConfig {
-  id: string;
+  id: "overview" | "all-screenshots" | "categories" | "uncategorized";
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  href?: string;
+  href: string;
   active?: boolean;
-  upcoming?: boolean;
-  phaseHint?: string;
 }
 
 const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
@@ -25,6 +25,7 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: "overview",
     label: "Overview",
     icon: LayoutGrid,
+    href: "#overview-top",
     active: true,
   },
   {
@@ -47,15 +48,12 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
   },
 ];
 
-const SECONDARY_NAV_ITEMS: readonly NavItemConfig[] = [
-  {
-    id: "settings",
-    label: "Settings",
-    icon: Settings,
-    upcoming: true,
-    phaseHint: "Coming in a later phase",
-  },
-];
+export function dispatchSnapnestNav(target: string): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("snapnest:navigate", { detail: { target } })
+  );
+}
 
 interface SidebarProps {
   onCloseMobile?: () => void;
@@ -76,14 +74,14 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Navigation */}
+      {/* Navigation (all visible controls are live and functional) */}
       <nav
         aria-label="Main navigation"
         className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
@@ -99,25 +97,13 @@ export function Sidebar({
                 return (
                   <li key={item.id}>
                     <a
-                      href={item.href ?? "#overview-top"}
-                      onClick={onCloseMobile}
-                      aria-current="page"
-                      className="flex items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand transition-colors"
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
-                    </a>
-                  </li>
-                );
-              }
-
-              if (item.href && !item.upcoming) {
-                return (
-                  <li key={item.id}>
-                    <a
                       href={item.href}
-                      onClick={onCloseMobile}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                      onClick={() => {
+                        dispatchSnapnestNav(item.id);
+                        onCloseMobile?.();
+                      }}
+                      aria-current="page"
+                      className="flex min-h-[40px] items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand transition-colors"
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
@@ -128,23 +114,17 @@ export function Sidebar({
 
               return (
                 <li key={item.id}>
-                  <span
-                    role="link"
-                    aria-disabled="true"
-                    title={item.phaseHint}
-                    className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-ink-muted/85 cursor-not-allowed select-none"
+                  <a
+                    href={item.href}
+                    onClick={() => {
+                      dispatchSnapnestNav(item.id);
+                      onCloseMobile?.();
+                    }}
+                    className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
                   >
-                    <span className="flex items-center gap-3 min-w-0">
-                      <Icon
-                        className="h-4 w-4 shrink-0 text-ink-muted/70"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                      Soon
-                    </span>
-                  </span>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </a>
                 </li>
               );
             })}
@@ -153,33 +133,26 @@ export function Sidebar({
 
         <div>
           <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-            Preferences
+            Tools
           </p>
           <ul className="space-y-1">
-            {SECONDARY_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.id}>
-                  <span
-                    role="link"
-                    aria-disabled="true"
-                    title={item.phaseHint}
-                    className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-ink-muted/85 cursor-not-allowed select-none"
-                  >
-                    <span className="flex items-center gap-3 min-w-0">
-                      <Icon
-                        className="h-4 w-4 shrink-0 text-ink-muted/70"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                      Soon
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
+            <li>
+              <button
+                type="button"
+                id="sidebar-export-zip-button"
+                onClick={() => {
+                  dispatchSnapnestNav("export-zip");
+                  onCloseMobile?.();
+                }}
+                className="flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              >
+                <Download
+                  className="h-4 w-4 shrink-0 text-brand"
+                  aria-hidden="true"
+                />
+                <span className="truncate">Export ZIP</span>
+              </button>
+            </li>
           </ul>
         </div>
       </nav>
@@ -200,7 +173,7 @@ export function Sidebar({
             evicted).
           </p>
           <p className="mt-2 text-[11px] font-medium text-ink-muted">
-            Phase 04 · Search &amp; Polish
+            Phase 05B · Smart Library
           </p>
         </div>
       </div>

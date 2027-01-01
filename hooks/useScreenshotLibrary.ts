@@ -4,15 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CATEGORY_IDS } from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
 import {
+  createUploadSessionDraft,
   deleteScreenshot,
+  deleteScreenshotsBulk,
   getTabSessionId,
   listScreenshots,
   resetStuckProcessingScreenshots,
   saveScreenshot,
+  saveUploadSession,
   setManualScreenshotCategory,
+  setManualScreenshotCategoryBulk,
 } from "@/lib/storage/screenshot-repository";
 import { generateThumbnail } from "@/lib/storage/thumbnails";
+import { deriveUploadSessions } from "@/lib/gallery-filter";
 import {
+  LEGACY_SESSION_FILTER_ID,
   StorageError,
   type SaveBatchFailure,
   type SaveBatchProgress,
@@ -20,6 +26,8 @@ import {
   type ScreenshotRecord,
 } from "@/types/screenshot";
 import type { SelectedUploadFile } from "@/types/upload";
+
+export { deriveUploadSessions, LEGACY_SESSION_FILTER_ID };
 
 function yieldToMainThread(): Promise<void> {
   return new Promise((resolve) => {
@@ -145,6 +153,7 @@ export function useScreenshotLibrary() {
             thumbnailFallbacks: 0,
             failures: [],
             quotaExceeded: false,
+            uploadSessionId: null,
           },
           remainingFailedFiles: [],
           newlySavedRecords: [],
@@ -153,6 +162,10 @@ export function useScreenshotLibrary() {
 
       setIsSaving(true);
       setStorageError(null);
+
+      // Each explicit import operation receives its own unique upload session ID & timestamp.
+      const sessionDraft = createUploadSessionDraft(Date.now());
+      const baseTimestamp = sessionDraft.createdAt;
 
       const total = files.length;
       let processed = 0;
@@ -174,8 +187,6 @@ export function useScreenshotLibrary() {
         skippedDuplicates: 0,
         currentFileName: files[0]?.name ?? null,
       });
-
-      const baseTimestamp = Date.now();
 
       for (let index = 0; index < files.length; index += 1) {
         const item = files[index];
@@ -218,11 +229,13 @@ export function useScreenshotLibrary() {
             thumbnailFallbacks += 1;
           }
 
-          // Preserve stable ordering across files imported in the same batch.
+          // Preserve stable ordering across files imported in the same session.
           const savedRecord = await saveScreenshot({
             file: item.file,
             thumbnailResult,
             dateAdded: baseTimestamp + index,
+            uploadSessionId: sessionDraft.id,
+            uploadSessionCreatedAt: sessionDraft.createdAt,
           });
 
           seenKeys.add(key);
@@ -252,6 +265,20 @@ export function useScreenshotLibrary() {
         processed += 1;
       }
 
+      if (newlySavedRecords.length > 0) {
+        await saveUploadSession({
+          id: sessionDraft.id,
+          createdAt: sessionDraft.createdAt,
+          initialCount: newlySavedRecords.length,
+        }).catch(() => undefined);
+
+        setScreenshots((prev) =>
+          [...newlySavedRecords, ...prev].sort(
+            (a, b) => b.dateAdded - a.dateAdded
+          )
+        );
+      }
+
       setSaveProgress({
         total,
         processed,
@@ -260,14 +287,6 @@ export function useScreenshotLibrary() {
         skippedDuplicates,
         currentFileName: null,
       });
-
-      if (newlySavedRecords.length > 0) {
-        setScreenshots((prev) =>
-          [...newlySavedRecords, ...prev].sort(
-            (a, b) => b.dateAdded - a.dateAdded
-          )
-        );
-      }
 
       setIsSaving(false);
       setSaveProgress(null);
@@ -281,6 +300,8 @@ export function useScreenshotLibrary() {
           thumbnailFallbacks,
           failures,
           quotaExceeded,
+          uploadSessionId:
+            newlySavedRecords.length > 0 ? sessionDraft.id : null,
         },
         remainingFailedFiles,
         newlySavedRecords,
@@ -304,10 +325,40 @@ export function useScreenshotLibrary() {
     [applyRecordUpdate]
   );
 
+  const setManualCategoryBulk = useCallback(
+    async (
+      screenshotIds: readonly string[],
+      categoryId: string | null
+    ): Promise<ScreenshotRecord[]> => {
+      const updatedRecords = await setManualScreenshotCategoryBulk(
+        screenshotIds,
+        categoryId
+      );
+      if (updatedRecords.length > 0) {
+        const updateMap = new Map(updatedRecords.map((r) => [r.id, r]));
+        setScreenshots((prev) =>
+          prev.map((item) => updateMap.get(item.id) ?? item)
+        );
+      }
+      return updatedRecords;
+    },
+    []
+  );
+
   const deleteScreenshotById = useCallback(
     async (screenshotId: string): Promise<void> => {
       await deleteScreenshot(screenshotId);
       setScreenshots((prev) => prev.filter((item) => item.id !== screenshotId));
+    },
+    []
+  );
+
+  const deleteScreenshotsByIds = useCallback(
+    async (screenshotIds: readonly string[]): Promise<void> => {
+      if (screenshotIds.length === 0) return;
+      await deleteScreenshotsBulk(screenshotIds);
+      const removedSet = new Set(screenshotIds);
+      setScreenshots((prev) => prev.filter((item) => !removedSet.has(item.id)));
     },
     []
   );
@@ -348,8 +399,14 @@ export function useScreenshotLibrary() {
     };
   }, [screenshots]);
 
+  const uploadSessions = useMemo(
+    () => deriveUploadSessions(screenshots),
+    [screenshots]
+  );
+
   return {
     screenshots,
+    uploadSessions,
     totalCount: screenshots.length,
     chatCount: categoryCounts.chat,
     gamingCount: categoryCounts.gaming,
@@ -366,6 +423,8 @@ export function useScreenshotLibrary() {
     applyRecordUpdate,
     saveSelectedFiles,
     setManualCategory,
+    setManualCategoryBulk,
     deleteScreenshotById,
+    deleteScreenshotsByIds,
   };
 }

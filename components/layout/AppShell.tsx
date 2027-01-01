@@ -2,14 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Download,
   Folders,
   Images,
   Inbox,
   LayoutGrid,
   Menu,
-  Settings,
 } from "lucide-react";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { dispatchSnapnestNav, Sidebar } from "@/components/layout/Sidebar";
 import { SnapnestLogo } from "@/components/ui/SnapnestLogo";
 
 interface AppShellProps {
@@ -17,16 +17,21 @@ interface AppShellProps {
 }
 
 interface TabletNavItem {
-  id: string;
+  id: "overview" | "all-screenshots" | "categories" | "uncategorized";
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  href?: string;
+  href: string;
   active?: boolean;
-  phaseHint?: string;
 }
 
 const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
-  { id: "overview", label: "Overview", icon: LayoutGrid, active: true },
+  {
+    id: "overview",
+    label: "Overview",
+    icon: LayoutGrid,
+    href: "#overview-top",
+    active: true,
+  },
   {
     id: "all-screenshots",
     label: "All Screenshots",
@@ -44,12 +49,6 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
     label: "Uncategorized",
     icon: Inbox,
     href: "#uncategorized",
-  },
-  {
-    id: "settings",
-    label: "Settings",
-    icon: Settings,
-    phaseHint: "Coming in a later phase",
   },
 ];
 
@@ -88,7 +87,7 @@ export function AppShell({ children }: AppShellProps) {
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-navigation-drawer"
           aria-label="Open navigation menu"
-          className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-subtle transition-colors"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
           <span>Menu</span>
@@ -98,7 +97,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Tablet compact top navigation bar (768px - 1023px) */}
       <header
         aria-label="Tablet navigation"
-        className="sticky top-0 z-30 hidden md:flex lg:hidden items-center justify-between gap-4 border-b border-line bg-surface/95 backdrop-blur-xs px-6 py-3"
+        className="sticky top-0 z-30 hidden md:flex lg:hidden items-center justify-between gap-3 border-b border-line bg-surface/95 backdrop-blur-xs px-5 py-3"
       >
         <SnapnestLogo size="sm" />
 
@@ -109,22 +108,10 @@ export function AppShell({ children }: AppShellProps) {
               return (
                 <a
                   key={item.id}
-                  href="#overview-top"
-                  aria-current="page"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </a>
-              );
-            }
-
-            if (item.href) {
-              return (
-                <a
-                  key={item.id}
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                  onClick={() => dispatchSnapnestNav(item.id)}
+                  aria-current="page"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-medium text-brand"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
@@ -133,21 +120,26 @@ export function AppShell({ children }: AppShellProps) {
             }
 
             return (
-              <span
+              <a
                 key={item.id}
-                role="link"
-                aria-disabled="true"
-                title={item.phaseHint}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-ink-muted/85 cursor-not-allowed select-none"
+                href={item.href}
+                onClick={() => dispatchSnapnestNav(item.id)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
               >
-                <Icon
-                  className="h-3.5 w-3.5 shrink-0 text-ink-muted/70"
-                  aria-hidden="true"
-                />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
-              </span>
+              </a>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => dispatchSnapnestNav("export-zip")}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+            <span>Export</span>
+          </button>
         </nav>
       </header>
 
@@ -174,7 +166,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       )}
 
-      {/* Desktop persistent sidebar (>= 1024px) */}
+      {/* Desktop & iPad Pro persistent sidebar (>= 1024px) */}
       <aside className="hidden lg:block lg:w-64 shrink-0 border-r border-line bg-surface lg:sticky lg:top-0 lg:h-screen">
         <Sidebar />
       </aside>
@@ -182,7 +174,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main content */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:px-10 lg:py-9"
+        className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:px-8 xl:px-10 lg:py-9"
       >
         <div id="overview-top" className="mx-auto w-full max-w-5xl">
           {children}

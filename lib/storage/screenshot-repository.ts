@@ -15,6 +15,7 @@ import {
   type ImageBlobRecord,
   type ScreenshotRecord,
   type ThumbnailRecord,
+  type UploadSessionRecord,
 } from "@/types/screenshot";
 
 function createStableId(): string {
@@ -39,10 +40,47 @@ export function getTabSessionId(): string {
   return cachedTabSessionId;
 }
 
+export function createUploadSessionDraft(
+  createdAt = Date.now()
+): { id: string; createdAt: number } {
+  return {
+    id: createStableId(),
+    createdAt,
+  };
+}
+
+export async function saveUploadSession(
+  session: UploadSessionRecord
+): Promise<UploadSessionRecord> {
+  const db = await openSnapnestDB();
+
+  try {
+    return await new Promise<UploadSessionRecord>((resolve, reject) => {
+      const transaction = db.transaction(
+        SNAPNEST_STORES.uploadSessions,
+        "readwrite"
+      );
+      const store = transaction.objectStore(SNAPNEST_STORES.uploadSessions);
+      store.put(session);
+
+      transaction.oncomplete = () => resolve(session);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not save upload session metadata to local storage."
+    );
+  }
+}
+
 export interface SaveScreenshotInput {
   file: File;
   thumbnailResult: ThumbnailGenerationResult;
   dateAdded?: number;
+  uploadSessionId?: string | null;
+  uploadSessionCreatedAt?: number | null;
 }
 
 /**
@@ -53,6 +91,8 @@ export async function saveScreenshot({
   file,
   thumbnailResult,
   dateAdded = Date.now(),
+  uploadSessionId = null,
+  uploadSessionCreatedAt = null,
 }: SaveScreenshotInput): Promise<ScreenshotRecord> {
   const db = await openSnapnestDB();
 
@@ -83,6 +123,8 @@ export async function saveScreenshot({
     classificationError: null,
     processingOwnerId: null,
     processingLeaseExpiresAt: null,
+    uploadSessionId,
+    uploadSessionCreatedAt,
   };
 
   const imageBlobRecord: ImageBlobRecord = {
@@ -678,6 +720,143 @@ export async function deleteScreenshot(screenshotId: string): Promise<void> {
     throw mapIndexedDBError(
       error,
       "Could not delete this screenshot. Your saved record was left unchanged."
+    );
+  }
+}
+
+/**
+ * Atomically applies a manual category assignment to multiple screenshots inside
+ * one IndexedDB readwrite transaction, clearing any active processing leases and
+ * marking every updated screenshot as manually reviewed (protected from AI).
+ */
+export async function setManualScreenshotCategoryBulk(
+  screenshotIds: readonly string[],
+  categoryId: string | null
+): Promise<ScreenshotRecord[]> {
+  const uniqueIds = Array.from(new Set(screenshotIds));
+  if (uniqueIds.length === 0) return [];
+
+  const db = await openSnapnestDB();
+  const now = Date.now();
+
+  try {
+    return await new Promise<ScreenshotRecord[]>((resolve, reject) => {
+      const transaction = db.transaction(
+        SNAPNEST_STORES.screenshots,
+        "readwrite"
+      );
+      const store = transaction.objectStore(SNAPNEST_STORES.screenshots);
+      const updatedRecords: ScreenshotRecord[] = [];
+
+      transaction.oncomplete = () => resolve(updatedRecords);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(
+          transaction.error ??
+            new StorageError(
+              "TRANSACTION_FAILED",
+              "The bulk category update was interrupted. No screenshots were modified."
+            )
+        );
+
+      for (const screenshotId of uniqueIds) {
+        const getReq = store.get(screenshotId);
+        getReq.onsuccess = () => {
+          const raw = getReq.result as ScreenshotRecord | undefined;
+          if (!raw) return;
+          const existing = normalizeScreenshotRecord(raw);
+          const updated: ScreenshotRecord = {
+            ...existing,
+            categoryId,
+            classificationStatus: "completed",
+            classificationSource: "manual",
+            classificationScore: null,
+            classifiedAt: now,
+            manuallyReviewed: true,
+            classificationError: null,
+            processingOwnerId: null,
+            processingLeaseExpiresAt: null,
+          };
+          updatedRecords.push(updated);
+          store.put(updated);
+        };
+        getReq.onerror = () => reject(getReq.error);
+      }
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not update the selected screenshots. No changes were saved."
+    );
+  }
+}
+
+/**
+ * Atomically deletes multiple screenshots along with their original image blobs
+ * and thumbnails inside a single readwrite transaction so no orphans remain.
+ */
+export async function deleteScreenshotsBulk(
+  screenshotIds: readonly string[]
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(screenshotIds));
+  if (uniqueIds.length === 0) return;
+
+  const db = await openSnapnestDB();
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(
+        [
+          SNAPNEST_STORES.screenshots,
+          SNAPNEST_STORES.imageBlobs,
+          SNAPNEST_STORES.thumbnails,
+        ],
+        "readwrite"
+      );
+
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () =>
+        reject(
+          transaction.error ??
+            new StorageError(
+              "TRANSACTION_FAILED",
+              "The bulk delete was interrupted. Your screenshots were left unchanged."
+            )
+        );
+
+      const screenshotsStore = transaction.objectStore(
+        SNAPNEST_STORES.screenshots
+      );
+      const blobsStore = transaction.objectStore(SNAPNEST_STORES.imageBlobs);
+      const thumbnailsStore = transaction.objectStore(
+        SNAPNEST_STORES.thumbnails
+      );
+      const blobIndex = blobsStore.index(BLOB_INDEXES.byScreenshotId);
+      const thumbIndex = thumbnailsStore.index(BLOB_INDEXES.byScreenshotId);
+
+      for (const screenshotId of uniqueIds) {
+        screenshotsStore.delete(screenshotId);
+
+        const blobKeyReq = blobIndex.getKey(screenshotId);
+        blobKeyReq.onsuccess = () => {
+          if (blobKeyReq.result !== undefined) {
+            blobsStore.delete(blobKeyReq.result);
+          }
+        };
+
+        const thumbKeyReq = thumbIndex.getKey(screenshotId);
+        thumbKeyReq.onsuccess = () => {
+          if (thumbKeyReq.result !== undefined) {
+            thumbnailsStore.delete(thumbKeyReq.result);
+          }
+        };
+      }
+    });
+  } catch (error) {
+    throw mapIndexedDBError(
+      error,
+      "Could not delete the selected screenshots. Your saved library was left unchanged."
     );
   }
 }

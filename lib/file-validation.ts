@@ -161,3 +161,46 @@ export function formatDateAdded(timestamp: number): string {
     return new Date(timestamp).toDateString();
   }
 }
+
+export function formatUploadSessionTime(timestamp: number): string {
+  if (!Number.isFinite(timestamp)) return "Unknown time";
+  try {
+    const target = new Date(timestamp);
+    const now = new Date();
+    const isSameDay =
+      target.getFullYear() === now.getFullYear() &&
+      target.getMonth() === now.getMonth() &&
+      target.getDate() === now.getDate();
+
+    const timePart = new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(target);
+
+    if (isSameDay) {
+      return `Today · ${timePart}`;
+    }
+
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const isYesterday =
+      target.getFullYear() === yesterday.getFullYear() &&
+      target.getMonth() === yesterday.getMonth() &&
+      target.getDate() === yesterday.getDate();
+
+    if (isYesterday) {
+      return `Yesterday · ${timePart}`;
+    }
+
+    const datePart = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year:
+        target.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+    }).format(target);
+
+    return `${datePart} · ${timePart}`;
+  } catch {
+    return new Date(timestamp).toLocaleString();
+  }
+}

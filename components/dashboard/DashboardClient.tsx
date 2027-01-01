@@ -6,7 +6,11 @@ import { AIOrganizerBar } from "@/components/ai/AIOrganizerBar";
 import { CategoryCard } from "@/components/dashboard/CategoryCard";
 import { Header } from "@/components/dashboard/Header";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { DeleteConfirmDialog } from "@/components/gallery/DeleteConfirmDialog";
+import { ExportZipDialog } from "@/components/export/ExportZipDialog";
+import {
+  DeleteConfirmDialog,
+  type DeleteTarget,
+} from "@/components/gallery/DeleteConfirmDialog";
 import { ScreenshotGrid } from "@/components/gallery/ScreenshotGrid";
 import { ScreenshotPreview } from "@/components/gallery/ScreenshotPreview";
 import { SelectedFileList } from "@/components/upload/SelectedFileList";
@@ -15,10 +19,12 @@ import { useAIClassification } from "@/hooks/useAIClassification";
 import { useScreenshotLibrary } from "@/hooks/useScreenshotLibrary";
 import {
   CATEGORY_IDS,
+  getCategoryLabel,
   SCREENSHOT_CATEGORIES,
   UNCATEGORIZED_CATEGORY,
   type GalleryCategoryFilter,
 } from "@/lib/categories";
+import type { ZipExportScope } from "@/lib/export/zip-export";
 import { validateSelectedFiles } from "@/lib/file-validation";
 import {
   DEFAULT_GALLERY_QUERY,
@@ -39,9 +45,11 @@ export function DashboardClient() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadSectionRef = useRef<HTMLElement | null>(null);
   const gallerySectionRef = useRef<HTMLElement | null>(null);
+  const collectionsSectionRef = useRef<HTMLElement | null>(null);
 
   const {
     screenshots,
+    uploadSessions,
     totalCount,
     chatCount,
     gamingCount,
@@ -58,7 +66,9 @@ export function DashboardClient() {
     applyRecordUpdate,
     saveSelectedFiles,
     setManualCategory,
+    setManualCategoryBulk,
     deleteScreenshotById,
+    deleteScreenshotsByIds,
   } = useScreenshotLibrary();
 
   const {
@@ -88,15 +98,59 @@ export function DashboardClient() {
   const [galleryQuery, setGalleryQuery] = useState<GalleryQueryState>(
     DEFAULT_GALLERY_QUERY
   );
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [isBulkBusy, setIsBulkBusy] = useState(false);
+  const [bulkFeedback, setBulkFeedback] = useState<string | null>(null);
+
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportInitialScope, setExportInitialScope] =
+    useState<ZipExportScope>("all");
+
   const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ScreenshotRecord | null>(
-    null
-  );
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Sync sidebar/tablet `#uncategorized` and `#screenshot-gallery` links cleanly.
+  // Handle navigation actions dispatched by Sidebar / Tablet nav (works even on repeated clicks).
   useEffect(() => {
+    function handleNavigateEvent(event: Event) {
+      const detail = (event as CustomEvent<{ target?: string }>).detail;
+      const target = detail?.target;
+      if (!target) return;
+
+      if (target === "overview") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (target === "all-screenshots") {
+        setGalleryQuery((prev) => ({
+          ...prev,
+          categoryFilter: "all",
+          sessionFilter: "all",
+        }));
+        gallerySectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      } else if (target === "categories") {
+        collectionsSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      } else if (target === "uncategorized") {
+        setGalleryQuery((prev) => ({
+          ...prev,
+          categoryFilter: "uncategorized",
+        }));
+        gallerySectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      } else if (target === "export-zip") {
+        setExportInitialScope("all");
+        setExportDialogOpen(true);
+      }
+    }
+
     function syncFromHash() {
       const hash = window.location.hash;
       if (hash === "#uncategorized") {
@@ -118,14 +172,37 @@ export function DashboardClient() {
     }
 
     syncFromHash();
+    window.addEventListener("snapnest:navigate", handleNavigateEvent);
     window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
+    return () => {
+      window.removeEventListener("snapnest:navigate", handleNavigateEvent);
+      window.removeEventListener("hashchange", syncFromHash);
+    };
   }, []);
 
   const filteredScreenshots = useMemo(
     () => filterAndSortScreenshots(screenshots, galleryQuery),
     [screenshots, galleryQuery]
   );
+
+  // Keep selectedIds synced with still-existing screenshots.
+  const validSelectedIds = useMemo(() => {
+    if (selectedIds.size === 0) return selectedIds;
+    const existingSet = new Set(screenshots.map((s) => s.id));
+    let hasStale = false;
+    for (const id of selectedIds) {
+      if (!existingSet.has(id)) {
+        hasStale = true;
+        break;
+      }
+    }
+    if (!hasStale) return selectedIds;
+    const next = new Set<string>();
+    for (const id of selectedIds) {
+      if (existingSet.has(id)) next.add(id);
+    }
+    return next;
+  }, [screenshots, selectedIds]);
 
   const activePreviewIndex = useMemo(() => {
     if (!previewTargetId) return -1;
@@ -166,7 +243,9 @@ export function DashboardClient() {
         hint:
           totalCount === 0
             ? "No screenshots saved yet"
-            : "Saved locally in this browser",
+            : `${uploadSessions.length} ${
+                uploadSessions.length === 1 ? "upload session" : "upload sessions"
+              } · Local`,
         iconName: "screenshots",
       },
       {
@@ -193,6 +272,7 @@ export function DashboardClient() {
     ],
     [
       totalCount,
+      uploadSessions.length,
       populatedCategoryCount,
       uncategorizedCount,
       eligibleForAiCount,
@@ -240,6 +320,11 @@ export function DashboardClient() {
       block: "nearest",
     });
     fileInputRef.current?.click();
+  }, []);
+
+  const handleOpenExportDialog = useCallback((scope: ZipExportScope) => {
+    setExportInitialScope(scope);
+    setExportDialogOpen(true);
   }, []);
 
   const handleFilesAdded = useCallback(
@@ -332,6 +417,10 @@ export function DashboardClient() {
     []
   );
 
+  const handleSessionChange = useCallback((sessionFilter: string) => {
+    setGalleryQuery((prev) => ({ ...prev, sessionFilter }));
+  }, []);
+
   const handleSortChange = useCallback((sortBy: GallerySortOption) => {
     setGalleryQuery((prev) => ({ ...prev, sortBy }));
   }, []);
@@ -341,6 +430,43 @@ export function DashboardClient() {
       ...DEFAULT_GALLERY_QUERY,
       sortBy: prev.sortBy,
     }));
+  }, []);
+
+  // Bulk selection controls
+  const handleToggleSelectionMode = useCallback(() => {
+    setSelectionMode((prev) => {
+      if (prev) {
+        setSelectedIds(new Set());
+      }
+      return !prev;
+    });
+  }, []);
+
+  const handleToggleSelect = useCallback((screenshotId: string) => {
+    setSelectionMode(true);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(screenshotId)) {
+        next.delete(screenshotId);
+      } else {
+        next.add(screenshotId);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectAllFiltered = useCallback(() => {
+    setSelectionMode(true);
+    setSelectedIds(new Set(filteredScreenshots.map((item) => item.id)));
+  }, [filteredScreenshots]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  const handleExitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
   }, []);
 
   const handleManualCategoryChange = useCallback(
@@ -359,10 +485,51 @@ export function DashboardClient() {
     [setManualCategory]
   );
 
-  const handleRequestDelete = useCallback((screenshot: ScreenshotRecord) => {
+  const handleBulkMove = useCallback(
+    async (categoryId: string | null) => {
+      const ids = Array.from(validSelectedIds);
+      if (ids.length === 0 || isBulkBusy) return;
+
+      setIsBulkBusy(true);
+      setActionError(null);
+      setBulkFeedback(null);
+
+      try {
+        const updated = await setManualCategoryBulk(ids, categoryId);
+        const label = getCategoryLabel(categoryId);
+        setBulkFeedback(
+          `Moved ${updated.length} ${
+            updated.length === 1 ? "screenshot" : "screenshots"
+          } to ${label} (manually reviewed & protected from AI overwrites).`
+        );
+        setSelectedIds(new Set());
+      } catch (error) {
+        setActionError(
+          error instanceof Error
+            ? error.message
+            : "Could not update the selected screenshots."
+        );
+      } finally {
+        setIsBulkBusy(false);
+      }
+    },
+    [validSelectedIds, isBulkBusy, setManualCategoryBulk]
+  );
+
+  const handleRequestSingleDelete = useCallback(
+    (screenshot: ScreenshotRecord) => {
+      setDeleteError(null);
+      setDeleteTarget({ kind: "single", screenshot });
+    },
+    []
+  );
+
+  const handleRequestBulkDelete = useCallback(() => {
+    const targets = screenshots.filter((s) => validSelectedIds.has(s.id));
+    if (targets.length === 0) return;
     setDeleteError(null);
-    setDeleteTarget(screenshot);
-  }, []);
+    setDeleteTarget({ kind: "bulk", screenshots: targets });
+  }, [screenshots, validSelectedIds]);
 
   const handleCancelDelete = useCallback(() => {
     if (isDeleting) return;
@@ -377,26 +544,60 @@ export function DashboardClient() {
     setDeleteError(null);
 
     try {
-      const deletedId = deleteTarget.id;
-      await deleteScreenshotById(deletedId);
-      setDeleteTarget(null);
-      setPreviewTargetId((currentId) =>
-        currentId === deletedId ? null : currentId
-      );
+      if (deleteTarget.kind === "single") {
+        const deletedId = deleteTarget.screenshot.id;
+        await deleteScreenshotById(deletedId);
+        setDeleteTarget(null);
+        setPreviewTargetId((currentId) =>
+          currentId === deletedId ? null : currentId
+        );
+        setSelectedIds((prev) => {
+          if (!prev.has(deletedId)) return prev;
+          const next = new Set(prev);
+          next.delete(deletedId);
+          return next;
+        });
+      } else {
+        const deletedIds = deleteTarget.screenshots.map((s) => s.id);
+        const deletedSet = new Set(deletedIds);
+        await deleteScreenshotsByIds(deletedIds);
+        setDeleteTarget(null);
+        setPreviewTargetId((currentId) =>
+          currentId && deletedSet.has(currentId) ? null : currentId
+        );
+        setSelectedIds(new Set());
+        setSelectionMode(false);
+        setBulkFeedback(
+          `Deleted ${deletedIds.length} ${
+            deletedIds.length === 1 ? "screenshot" : "screenshots"
+          } from local browser storage.`
+        );
+      }
     } catch (error) {
       setDeleteError(
         error instanceof Error
           ? error.message
-          : "Could not delete this screenshot. Please try again."
+          : "Could not delete the selected screenshot(s). Please try again."
       );
     } finally {
       setIsDeleting(false);
     }
-  }, [deleteTarget, isDeleting, deleteScreenshotById]);
+  }, [deleteTarget, isDeleting, deleteScreenshotById, deleteScreenshotsByIds]);
+
+  const defaultToolbarExportScope: ZipExportScope =
+    validSelectedIds.size > 0
+      ? "selected"
+      : galleryQuery.categoryFilter === "all"
+        ? "all"
+        : galleryQuery.categoryFilter;
 
   return (
     <div className="space-y-8">
-      <Header onUploadClick={handleTriggerUpload} />
+      <Header
+        totalCount={totalCount}
+        onUploadClick={handleTriggerUpload}
+        onExportClick={() => handleOpenExportDialog("all")}
+      />
 
       {/* Storage or manual-action error banner */}
       {(storageError || actionError) && (
@@ -467,6 +668,7 @@ export function DashboardClient() {
 
       {/* Functional collections (clickable filters) */}
       <section
+        ref={collectionsSectionRef}
         id="collections-section"
         aria-labelledby="collections-heading"
         className="scroll-mt-20"
@@ -508,7 +710,7 @@ export function DashboardClient() {
             Upload Screenshots
           </h2>
           <p className="text-xs text-ink-muted">
-            Select multiple images, then save them locally to your library
+            Each save creates a timestamped upload session in your local library
           </p>
         </div>
 
@@ -535,7 +737,7 @@ export function DashboardClient() {
         />
       </section>
 
-      {/* Saved screenshot gallery with search, filters, sorting, and manual controls */}
+      {/* Saved screenshot gallery with sessions, search, bulk controls, filters & sorting */}
       <section
         ref={gallerySectionRef}
         id="screenshot-gallery"
@@ -562,6 +764,7 @@ export function DashboardClient() {
         <ScreenshotGrid
           totalCount={totalCount}
           filteredScreenshots={filteredScreenshots}
+          uploadSessions={uploadSessions}
           query={galleryQuery}
           counts={{
             all: totalCount,
@@ -572,14 +775,31 @@ export function DashboardClient() {
           stagedCount={selectedFiles.length}
           isLoading={isLoading}
           isAiBusy={isClassifying}
+          isBulkBusy={isBulkBusy}
+          selectionMode={selectionMode}
+          selectedIds={validSelectedIds}
+          bulkFeedback={bulkFeedback}
+          onDismissBulkFeedback={() => setBulkFeedback(null)}
+          onToggleSelectionMode={handleToggleSelectionMode}
+          onToggleSelect={handleToggleSelect}
+          onSelectAllFiltered={handleSelectAllFiltered}
+          onClearSelection={handleClearSelection}
+          onExitSelectionMode={handleExitSelectionMode}
+          onBulkMove={(catId) => void handleBulkMove(catId)}
+          onBulkExport={() => handleOpenExportDialog("selected")}
+          onBulkDelete={handleRequestBulkDelete}
+          onOpenExport={() =>
+            handleOpenExportDialog(defaultToolbarExportScope)
+          }
           onSearchChange={handleSearchChange}
           onCategoryChange={handleCategoryChange}
           onSourceChange={handleSourceChange}
+          onSessionChange={handleSessionChange}
           onSortChange={handleSortChange}
           onResetFilters={handleResetFilters}
           onUploadClick={handleTriggerUpload}
           onPreview={(record) => setPreviewTargetId(record.id)}
-          onRequestDelete={handleRequestDelete}
+          onRequestDelete={handleRequestSingleDelete}
           onManualCategoryChange={(id, catId) =>
             void handleManualCategoryChange(id, catId)
           }
@@ -598,7 +818,7 @@ export function DashboardClient() {
         onClose={() => setPreviewTargetId(null)}
         onPrev={handlePreviewPrev}
         onNext={handlePreviewNext}
-        onRequestDelete={handleRequestDelete}
+        onRequestDelete={handleRequestSingleDelete}
         onManualCategoryChange={(id, catId) =>
           void handleManualCategoryChange(id, catId)
         }
@@ -607,9 +827,18 @@ export function DashboardClient() {
         }
       />
 
-      {/* Delete confirmation modal */}
+      {/* Export ZIP modal */}
+      <ExportZipDialog
+        isOpen={exportDialogOpen}
+        initialScope={exportInitialScope}
+        screenshots={screenshots}
+        selectedIds={validSelectedIds}
+        onClose={() => setExportDialogOpen(false)}
+      />
+
+      {/* Delete confirmation modal (single & bulk) */}
       <DeleteConfirmDialog
-        screenshot={deleteTarget}
+        target={deleteTarget}
         isDeleting={isDeleting}
         errorMessage={deleteError}
         onCancel={handleCancelDelete}

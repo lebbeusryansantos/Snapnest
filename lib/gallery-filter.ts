@@ -2,7 +2,58 @@ import {
   getCategoryLabel,
   type GalleryCategoryFilter,
 } from "@/lib/categories";
-import type { ScreenshotRecord } from "@/types/screenshot";
+import {
+  LEGACY_SESSION_FILTER_ID,
+  type ScreenshotRecord,
+  type UploadSessionSummary,
+} from "@/types/screenshot";
+
+export function deriveUploadSessions(
+  screenshots: readonly ScreenshotRecord[]
+): UploadSessionSummary[] {
+  const sessionMap = new Map<string, UploadSessionSummary>();
+  let legacyCount = 0;
+
+  for (const item of screenshots) {
+    if (!item.uploadSessionId) {
+      legacyCount += 1;
+      continue;
+    }
+
+    const existing = sessionMap.get(item.uploadSessionId);
+    if (existing) {
+      existing.count += 1;
+      if (
+        item.uploadSessionCreatedAt &&
+        (!existing.createdAt || item.uploadSessionCreatedAt < existing.createdAt)
+      ) {
+        existing.createdAt = item.uploadSessionCreatedAt;
+      }
+    } else {
+      sessionMap.set(item.uploadSessionId, {
+        id: item.uploadSessionId,
+        createdAt: item.uploadSessionCreatedAt ?? item.dateAdded,
+        count: 1,
+        isLegacy: false,
+      });
+    }
+  }
+
+  const sessions = Array.from(sessionMap.values()).sort(
+    (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)
+  );
+
+  if (legacyCount > 0) {
+    sessions.push({
+      id: LEGACY_SESSION_FILTER_ID,
+      createdAt: null,
+      count: legacyCount,
+      isLegacy: true,
+    });
+  }
+
+  return sessions;
+}
 
 export type GallerySourceFilter = "all" | "ai" | "manual" | "pending" | "failed";
 
@@ -18,6 +69,7 @@ export interface GalleryQueryState {
   searchQuery: string;
   categoryFilter: GalleryCategoryFilter;
   sourceFilter: GallerySourceFilter;
+  sessionFilter: string;
   sortBy: GallerySortOption;
 }
 
@@ -25,6 +77,7 @@ export const DEFAULT_GALLERY_QUERY: GalleryQueryState = {
   searchQuery: "",
   categoryFilter: "all",
   sourceFilter: "all",
+  sessionFilter: "all",
   sortBy: "newest",
 };
 
@@ -49,7 +102,8 @@ export function hasActiveGalleryFilters(query: GalleryQueryState): boolean {
   return (
     query.searchQuery.trim().length > 0 ||
     query.categoryFilter !== "all" ||
-    query.sourceFilter !== "all"
+    query.sourceFilter !== "all" ||
+    query.sessionFilter !== "all"
   );
 }
 
@@ -102,6 +156,17 @@ function matchesSourceFilter(
   return true;
 }
 
+function matchesSessionFilter(
+  record: ScreenshotRecord,
+  sessionFilter: string
+): boolean {
+  if (sessionFilter === "all") return true;
+  if (sessionFilter === LEGACY_SESSION_FILTER_ID) {
+    return !record.uploadSessionId;
+  }
+  return record.uploadSessionId === sessionFilter;
+}
+
 const naturalCollator = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: "base",
@@ -120,6 +185,7 @@ export function filterAndSortScreenshots(
     (record) =>
       matchesCategoryFilter(record, query.categoryFilter) &&
       matchesSourceFilter(record, query.sourceFilter) &&
+      matchesSessionFilter(record, query.sessionFilter) &&
       matchesSearchTokens(record, tokens)
   );
 
@@ -127,18 +193,26 @@ export function filterAndSortScreenshots(
   sorted.sort((a, b) => {
     switch (query.sortBy) {
       case "oldest":
-        return a.dateAdded - b.dateAdded || naturalCollator.compare(a.name, b.name);
+        return (
+          a.dateAdded - b.dateAdded || naturalCollator.compare(a.name, b.name)
+        );
       case "name-asc":
-        return naturalCollator.compare(a.name, b.name) || b.dateAdded - a.dateAdded;
+        return (
+          naturalCollator.compare(a.name, b.name) || b.dateAdded - a.dateAdded
+        );
       case "name-desc":
-        return naturalCollator.compare(b.name, a.name) || b.dateAdded - a.dateAdded;
+        return (
+          naturalCollator.compare(b.name, a.name) || b.dateAdded - a.dateAdded
+        );
       case "size-desc":
         return b.fileSize - a.fileSize || b.dateAdded - a.dateAdded;
       case "size-asc":
         return a.fileSize - b.fileSize || b.dateAdded - a.dateAdded;
       case "newest":
       default:
-        return b.dateAdded - a.dateAdded || naturalCollator.compare(a.name, b.name);
+        return (
+          b.dateAdded - a.dateAdded || naturalCollator.compare(a.name, b.name)
+        );
     }
   });
 

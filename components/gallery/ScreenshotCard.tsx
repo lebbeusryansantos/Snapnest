@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
+  Check,
   Eye,
   ImageOff,
   Loader2,
@@ -23,6 +24,9 @@ import type { ScreenshotRecord } from "@/types/screenshot";
 
 interface ScreenshotCardProps {
   screenshot: ScreenshotRecord;
+  isSelected: boolean;
+  selectionMode: boolean;
+  onToggleSelect: (screenshotId: string) => void;
   onPreview: (screenshot: ScreenshotRecord) => void;
   onRequestDelete: (screenshot: ScreenshotRecord) => void;
   onManualCategoryChange: (
@@ -45,6 +49,9 @@ function getCategoryBadgeClasses(categoryId: string | null): string {
 
 function ScreenshotCardInner({
   screenshot,
+  isSelected,
+  selectionMode,
+  onToggleSelect,
   onPreview,
   onRequestDelete,
   onManualCategoryChange,
@@ -180,44 +187,81 @@ function ScreenshotCardInner({
     <article
       ref={cardRef}
       data-screenshot-id={screenshot.id}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors hover:border-line-strong"
+      data-selected={isSelected ? "true" : "false"}
+      className={`group flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
+        isSelected
+          ? "border-brand ring-2 ring-brand/25"
+          : "border-line hover:border-line-strong"
+      }`}
     >
-      {/* Clickable thumbnail frame */}
-      <button
-        type="button"
-        onClick={() => onPreview(screenshot)}
-        aria-label={`Preview ${screenshot.name}`}
-        className="relative aspect-[16/10] w-full overflow-hidden border-b border-line bg-canvas text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
-      >
-        {thumbnailState === "ready" && thumbnailUrl ? (
-          // Blob URLs generated from IndexedDB thumbnails cannot be served through next/image optimization.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbnailUrl}
-            alt={screenshot.name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setThumbnailState("fallback")}
-            className="h-full w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-[1.02]"
-          />
-        ) : thumbnailState === "fallback" ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center text-ink-muted">
-            <ImageOff className="h-5 w-5" aria-hidden="true" />
-            <span className="text-xs font-medium text-ink-secondary">
-              Thumbnail unavailable
-            </span>
-            <span className="text-[11px] text-ink-muted">
-              Click to preview original
-            </span>
-          </div>
-        ) : (
-          <div
-            aria-hidden="true"
-            className="h-full w-full animate-pulse bg-subtle/70"
-          />
-        )}
+      {/* Thumbnail container with explicit touch-friendly selection checkbox */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-line bg-canvas">
+        <button
+          type="button"
+          onClick={() =>
+            selectionMode
+              ? onToggleSelect(screenshot.id)
+              : onPreview(screenshot)
+          }
+          aria-label={
+            selectionMode
+              ? `${isSelected ? "Deselect" : "Select"} ${screenshot.name}`
+              : `Preview ${screenshot.name}`
+          }
+          className="block h-full w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+        >
+          {thumbnailState === "ready" && thumbnailUrl ? (
+            // Blob URLs generated from IndexedDB thumbnails cannot be served through next/image optimization.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumbnailUrl}
+              alt={screenshot.name}
+              loading="lazy"
+              decoding="async"
+              onError={() => setThumbnailState("fallback")}
+              className="h-full w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-[1.02]"
+            />
+          ) : thumbnailState === "fallback" ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center text-ink-muted">
+              <ImageOff className="h-5 w-5" aria-hidden="true" />
+              <span className="text-xs font-medium text-ink-secondary">
+                Thumbnail unavailable
+              </span>
+              <span className="text-[11px] text-ink-muted">
+                Click to preview original
+              </span>
+            </div>
+          ) : (
+            <div
+              aria-hidden="true"
+              className="h-full w-full animate-pulse bg-subtle/70"
+            />
+          )}
+        </button>
 
-        <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+        {/* Selection checkbox (always accessible on touch & desktop) */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isSelected}
+          aria-label={`Select ${screenshot.name}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSelect(screenshot.id);
+          }}
+          className={`absolute top-2 left-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+            isSelected
+              ? "border-brand bg-brand text-white shadow-xs"
+              : selectionMode
+                ? "border-line-strong bg-surface/95 text-transparent hover:border-brand"
+                : "border-line-strong bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+          }`}
+        >
+          <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+
+        {/* Category + status badges */}
+        <div className="pointer-events-none absolute top-2.5 right-2.5 left-12 flex items-center justify-end gap-1.5">
           <span
             className={`truncate rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs ${getCategoryBadgeClasses(
               screenshot.categoryId
@@ -227,7 +271,7 @@ function ScreenshotCardInner({
           </span>
           {renderClassificationTag()}
         </div>
-      </button>
+      </div>
 
       {/* Metadata, manual category selector & actions */}
       <div className="flex flex-1 flex-col justify-between p-4">
@@ -268,7 +312,7 @@ function ScreenshotCardInner({
                 );
               }}
               aria-label={`Change category for ${screenshot.name}`}
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[38px] w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer"
             >
               <option value="uncategorized">Uncategorized</option>
               {SCREENSHOT_CATEGORIES.map((category) => (
@@ -280,13 +324,13 @@ function ScreenshotCardInner({
           </div>
         </div>
 
-        <div className="mt-3.5 pt-3 border-t border-line flex items-center justify-between gap-2">
+        <div className="mt-3.5 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => onPreview(screenshot)}
               aria-label={`Open full preview of ${screenshot.name}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               <span>Preview</span>
@@ -298,7 +342,7 @@ function ScreenshotCardInner({
                 disabled={isAiBusy}
                 onClick={() => onRetrySingle(screenshot)}
                 aria-label={`Retry AI classification for ${screenshot.name}`}
-                className="inline-flex items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1.5 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1.5 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry</span>
@@ -310,7 +354,7 @@ function ScreenshotCardInner({
             type="button"
             onClick={() => onRequestDelete(screenshot)}
             aria-label={`Delete ${screenshot.name}`}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Delete</span>
