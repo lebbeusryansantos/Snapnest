@@ -8,7 +8,9 @@ import {
 } from "@/lib/ai/classifier-client";
 import {
   getOriginalImageBlob,
+  getTabSessionId,
   getThumbnailBlob,
+  PROCESSING_LEASE_TTL_MS,
   updateScreenshotClassification,
 } from "@/lib/storage/screenshot-repository";
 import {
@@ -115,6 +117,8 @@ export function useAIClassification({
         return null;
       }
 
+      const ownerId = getTabSessionId();
+
       for (let index = 0; index < targets.length; index += 1) {
         if (cancelRequestedRef.current) {
           cancelled = true;
@@ -146,6 +150,8 @@ export function useAIClassification({
             {
               classificationStatus: "processing",
               classificationError: null,
+              processingOwnerId: ownerId,
+              processingLeaseExpiresAt: Date.now() + PROCESSING_LEASE_TTL_MS,
             },
             { allowManualOverride: options?.allowManualOverride }
           );
@@ -171,6 +177,8 @@ export function useAIClassification({
               classifiedAt: Date.now(),
               manuallyReviewed: false,
               classificationError: null,
+              processingOwnerId: null,
+              processingLeaseExpiresAt: null,
             },
             { allowManualOverride: options?.allowManualOverride }
           );
@@ -185,10 +193,21 @@ export function useAIClassification({
         } catch (error) {
           if (
             error instanceof StorageError &&
-            error.code === "MANUAL_PROTECTED"
+            (error.code === "MANUAL_PROTECTED" ||
+              error.code === "LOCKED_BY_OTHER_TAB")
           ) {
-            // Respect user's manual decision without flagging as failure.
+            // Respect user's manual decision or another active tab's lease without failing.
             processed += 1;
+            setBatchProgress({
+              total,
+              processed,
+              classified,
+              uncertain,
+              failed,
+              remaining: total - processed,
+              currentFileName: targets[index + 1]?.name ?? null,
+              cancelling: cancelRequestedRef.current,
+            });
             continue;
           }
 
@@ -204,12 +223,14 @@ export function useAIClassification({
               {
                 classificationStatus: "failed",
                 classificationError: message,
+                processingOwnerId: null,
+                processingLeaseExpiresAt: null,
               },
               { allowManualOverride: options?.allowManualOverride }
             );
             onRecordUpdated(failedRecord);
           } catch {
-            // Ignore secondary storage errors if the screenshot was deleted mid-batch.
+            // Ignore secondary storage errors (e.g. deleted or manually reviewed mid-flight).
           }
         }
 

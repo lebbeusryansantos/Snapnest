@@ -196,8 +196,9 @@ export function Sidebar({
             <span>Local-first &amp; private</span>
           </div>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
-            Screenshots stay in this browser. Local AI downloads CLIP weights on
-            first use and runs offline afterward.
+            Screenshots stay in this browser. First AI run downloads ~126–154 MB
+            of CLIP weights into browser cache (re-downloaded if cleared or
+            evicted).
           </p>
           <p className="mt-2 text-[11px] font-medium text-ink-muted">
             Phase 03 · Local AI

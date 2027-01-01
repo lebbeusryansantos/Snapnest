@@ -27,6 +27,17 @@ function createStableId(): string {
   return `sn-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
+export const PROCESSING_LEASE_TTL_MS = 2 * 60 * 1000;
+
+let cachedTabSessionId: string | null = null;
+
+export function getTabSessionId(): string {
+  if (!cachedTabSessionId) {
+    cachedTabSessionId = createStableId();
+  }
+  return cachedTabSessionId;
+}
+
 export interface SaveScreenshotInput {
   file: File;
   thumbnailResult: ThumbnailGenerationResult;
@@ -69,6 +80,8 @@ export async function saveScreenshot({
     classifiedAt: null,
     manuallyReviewed: false,
     classificationError: null,
+    processingOwnerId: null,
+    processingLeaseExpiresAt: null,
   };
 
   const imageBlobRecord: ImageBlobRecord = {
@@ -211,20 +224,30 @@ export interface ClassificationUpdatePatch {
   classifiedAt?: number | null;
   manuallyReviewed?: boolean;
   classificationError?: string | null;
+  processingOwnerId?: string | null;
+  processingLeaseExpiresAt?: number | null;
 }
 
 export interface ClassificationUpdateOptions {
   /**
-   * Must be explicitly true to allow an AI update to overwrite a screenshot
-   * that was already manually reviewed by the user.
+   * Must be explicitly true to allow an AI update (including intermediate
+   * `"processing"` or `"failed"` transitions) to touch a screenshot that was
+   * manually reviewed by the user.
    */
   allowManualOverride?: boolean;
+  /**
+   * Current clock timestamp in ms (injectable for deterministic tests).
+   */
+  now?: number;
 }
 
 /**
  * Atomically updates a screenshot's classification metadata in IndexedDB.
- * Enforces manual-review protection so AI batches never silently overwrite
- * user category decisions.
+ * Enforces:
+ * 1. Manual-review protection against ALL non-manual updates (including
+ *    intermediate `"processing"` / `"failed"` statuses) unless explicitly overridden.
+ * 2. Multi-tab lease protection so another tab cannot hijack an actively
+ *    processing screenshot before its lease expires.
  */
 export async function updateScreenshotClassification(
   screenshotId: string,
@@ -232,6 +255,7 @@ export async function updateScreenshotClassification(
   options?: ClassificationUpdateOptions
 ): Promise<ScreenshotRecord> {
   const db = await openSnapnestDB();
+  const now = options?.now ?? Date.now();
 
   try {
     return await new Promise<ScreenshotRecord>((resolve, reject) => {
@@ -280,20 +304,49 @@ export async function updateScreenshotClassification(
         }
 
         const existing = normalizeScreenshotRecord(rawExisting);
-        const isAiAttempt = patch.classificationSource === "ai";
+        const isManualWrite = patch.classificationSource === "manual";
 
+        // Protect manually reviewed records from ALL non-manual writes,
+        // including intermediate "processing", "failed", and final AI writes.
         if (
           existing.manuallyReviewed &&
-          isAiAttempt &&
+          !isManualWrite &&
           !options?.allowManualOverride
         ) {
           customAbortError = new StorageError(
             "MANUAL_PROTECTED",
-            "This screenshot was manually categorized and is protected from automatic AI overwrites."
+            "This screenshot was manually categorized and is protected from automatic AI updates."
           );
           transaction.abort();
           return;
         }
+
+        // Prevent a second tab from taking over an actively leased "processing" record.
+        if (
+          patch.classificationStatus === "processing" &&
+          existing.classificationStatus === "processing" &&
+          existing.processingOwnerId &&
+          patch.processingOwnerId &&
+          existing.processingOwnerId !== patch.processingOwnerId &&
+          (existing.processingLeaseExpiresAt ?? 0) > now
+        ) {
+          customAbortError = new StorageError(
+            "LOCKED_BY_OTHER_TAB",
+            "This screenshot is currently being analyzed in another open Snapnest tab."
+          );
+          transaction.abort();
+          return;
+        }
+
+        const isProcessing = patch.classificationStatus === "processing";
+        const nextOwnerId = isProcessing
+          ? (patch.processingOwnerId ?? existing.processingOwnerId ?? null)
+          : null;
+        const nextLeaseExpiresAt = isProcessing
+          ? (patch.processingLeaseExpiresAt ??
+            existing.processingLeaseExpiresAt ??
+            now + PROCESSING_LEASE_TTL_MS)
+          : null;
 
         updatedRecord = {
           ...existing,
@@ -326,6 +379,8 @@ export async function updateScreenshotClassification(
             patch.classificationError !== undefined
               ? patch.classificationError
               : existing.classificationError,
+          processingOwnerId: nextOwnerId,
+          processingLeaseExpiresAt: nextLeaseExpiresAt,
         };
 
         store.put(updatedRecord);
@@ -342,8 +397,8 @@ export async function updateScreenshotClassification(
 }
 
 /**
- * Saves an explicit manual category assignment by the user, protecting the
- * screenshot from being overwritten by future automatic AI batches.
+ * Saves an explicit manual category assignment by the user, clearing any
+ * active processing lease and protecting the screenshot from future AI updates.
  */
 export async function setManualScreenshotCategory(
   screenshotId: string,
@@ -359,17 +414,37 @@ export async function setManualScreenshotCategory(
       classifiedAt: Date.now(),
       manuallyReviewed: true,
       classificationError: null,
+      processingOwnerId: null,
+      processingLeaseExpiresAt: null,
     },
     { allowManualOverride: true }
   );
 }
 
+export interface ResetStuckProcessingOptions {
+  /**
+   * Current clock timestamp in ms (injectable for deterministic tests).
+   */
+  now?: number;
+  /**
+   * Optional owner ID of the current tab. Any `"processing"` record belonging
+   * to this owner is also reset, while unexpired leases owned by other tabs
+   * are preserved safely.
+   */
+  ownerId?: string;
+}
+
 /**
- * Recovers any records left in `"processing"` if the browser tab was closed
- * mid-batch, returning them safely to `"pending"` so they can be classified.
+ * Recovers stale `"processing"` records whose lease has expired (or that have
+ * no lease metadata from an older version), returning them safely to `"pending"`
+ * without disrupting another tab's active unexpired processing batch.
  */
-export async function resetStuckProcessingScreenshots(): Promise<number> {
+export async function resetStuckProcessingScreenshots(
+  options?: ResetStuckProcessingOptions
+): Promise<number> {
   const db = await openSnapnestDB();
+  const now = options?.now ?? Date.now();
+  const ownerId = options?.ownerId;
 
   try {
     return await new Promise<number>((resolve, reject) => {
@@ -392,11 +467,26 @@ export async function resetStuckProcessingScreenshots(): Promise<number> {
         const record = normalizeScreenshotRecord(
           cursor.value as ScreenshotRecord
         );
-        cursor.update({
-          ...record,
-          classificationStatus: "pending",
-        });
-        resetCount += 1;
+
+        const isOwnedByCaller =
+          Boolean(ownerId) && record.processingOwnerId === ownerId;
+        const isLeaseExpired =
+          record.processingLeaseExpiresAt === null ||
+          record.processingLeaseExpiresAt === undefined ||
+          record.processingLeaseExpiresAt <= now;
+
+        // Only reset expired leases (or this tab's own records). Leave active
+        // unexpired leases owned by another tab untouched.
+        if (isOwnedByCaller || isLeaseExpired) {
+          cursor.update({
+            ...record,
+            classificationStatus: "pending",
+            processingOwnerId: null,
+            processingLeaseExpiresAt: null,
+          });
+          resetCount += 1;
+        }
+
         cursor.continue();
       };
     });

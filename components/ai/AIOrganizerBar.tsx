@@ -267,9 +267,11 @@ export function AIOrganizerBar({
             />
           </div>
           <p className="text-[11px] text-ink-secondary">
-            First-time setup downloads {AI_MODEL_CONFIG.modelId} (~
-            {AI_MODEL_CONFIG.approxWasmSizeMb} MB quantized) directly to your
-            browser cache.
+            First-time setup requires internet to download{" "}
+            {AI_MODEL_CONFIG.modelId} (~{AI_MODEL_CONFIG.approxWebgpuSizeMb}–
+            {AI_MODEL_CONFIG.approxWasmSizeMb} MB quantized) into your
+            browser&apos;s Cache API. Cached weights may re-download if browser
+            storage is cleared or evicted.
           </p>
         </div>
       )}
@@ -409,25 +411,37 @@ export function AIOrganizerBar({
         </div>
       )}
 
-      {/* Fallback notice + opt-in auto-classify toggle + privacy note */}
-      <div className="pt-3 border-t border-line flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer select-none">
-          <input
-            type="checkbox"
-            id="auto-classify-upload-toggle"
-            checked={autoClassifyOnUpload}
-            onChange={(event) => onToggleAutoClassify(event.target.checked)}
-            className="h-3.5 w-3.5 rounded border-line-strong accent-brand cursor-pointer"
-          />
-          <span>
-            Auto-classify newly saved uploads once AI is loaded
-          </span>
-        </label>
+      {/* Fallback notice + opt-in auto-classify toggle + transparent download/cache disclosure */}
+      <div className="pt-3 border-t border-line space-y-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="auto-classify-upload-toggle"
+              checked={autoClassifyOnUpload}
+              onChange={(event) => onToggleAutoClassify(event.target.checked)}
+              className="h-3.5 w-3.5 rounded border-line-strong accent-brand cursor-pointer"
+            />
+            <span>Auto-classify newly saved uploads once AI is loaded</span>
+          </label>
 
-        <p className="text-[11px] text-ink-muted">
-          {modelStatus.fallbackUsed && modelStatus.fallbackReason
-            ? modelStatus.fallbackReason
-            : "Runs locally in your browser via CLIP. Screenshots never leave your device."}
+          {modelStatus.fallbackUsed && modelStatus.fallbackReason && (
+            <p className="text-[11px] text-ink-muted">
+              {modelStatus.fallbackReason}
+            </p>
+          )}
+        </div>
+
+        <p
+          id="ai-download-disclosure"
+          className="text-[11px] text-ink-muted leading-relaxed"
+        >
+          First run requires internet to download the ~
+          {AI_MODEL_CONFIG.approxWebgpuSizeMb}–
+          {AI_MODEL_CONFIG.approxWasmSizeMb} MB CLIP model from Hugging Face
+          into your browser cache. Cached files may need to be downloaded again
+          if browser storage is cleared or evicted. Your screenshots always
+          remain local on this device.
         </p>
       </div>
     </section>

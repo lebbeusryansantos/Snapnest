@@ -5,6 +5,7 @@ import { CATEGORY_IDS } from "@/lib/categories";
 import { buildFileKey } from "@/lib/file-validation";
 import {
   deleteScreenshot,
+  getTabSessionId,
   listScreenshots,
   resetStuckProcessingScreenshots,
   saveScreenshot,
@@ -61,7 +62,9 @@ export function useScreenshotLibrary() {
     setStorageError(null);
 
     try {
-      await resetStuckProcessingScreenshots().catch(() => 0);
+      await resetStuckProcessingScreenshots({
+        ownerId: getTabSessionId(),
+      }).catch(() => 0);
       const records = await listScreenshots();
       setScreenshots(records);
     } catch (error) {
@@ -80,7 +83,9 @@ export function useScreenshotLibrary() {
 
     async function initializeLibrary() {
       try {
-        await resetStuckProcessingScreenshots().catch(() => 0);
+        await resetStuckProcessingScreenshots({
+          ownerId: getTabSessionId(),
+        }).catch(() => 0);
         const records = await listScreenshots();
         if (!isCancelled) {
           setScreenshots(records);

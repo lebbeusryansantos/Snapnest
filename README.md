@@ -23,7 +23,7 @@ Phase 03 adds local, browser-based screenshot classification using Hugging Face 
 - Manual category corrections (`Chat Conversations`, `Gaming`, `Uncategorized`) protected from automatic AI overwrites
 - Live dashboard counts, clickable collection cards, category filter tabs, on-demand full-resolution preview, and transactional deletion
 
-> **Privacy & local storage notice**: All screenshots and inference stay locally in your browser. The first time you run **Organize with AI**, Snapnest downloads the quantized ONNX CLIP model weights (~126–154 MB) from Hugging Face Hub and caches them via the browser Cache API. Browser storage is local to your device and is not a permanent cloud backup.
+> **Privacy & local storage notice**: All screenshots and inference stay locally in your browser. The first time you run **Organize with AI**, an internet connection is required to download the quantized ONNX CLIP model weights (~126–154 MB) from Hugging Face Hub into the browser Cache API. Cached model files may need to be downloaded again if browser storage is cleared or evicted. Browser storage is local to your device and is not a permanent cloud backup.
 
 ### Planned for Later Phases (Not Yet Implemented)
 

@@ -28,6 +28,8 @@ export interface ScreenshotRecord {
   classifiedAt?: number | null;
   manuallyReviewed?: boolean;
   classificationError?: string | null;
+  processingOwnerId?: string | null;
+  processingLeaseExpiresAt?: number | null;
 }
 
 export interface ImageBlobRecord {
@@ -54,6 +56,7 @@ export type StorageErrorCode =
   | "DUPLICATE"
   | "NOT_FOUND"
   | "MANUAL_PROTECTED"
+  | "LOCKED_BY_OTHER_TAB"
   | "UNKNOWN";
 
 export class StorageError extends Error {
@@ -144,5 +147,7 @@ export function normalizeScreenshotRecord(
     classifiedAt: record.classifiedAt ?? null,
     manuallyReviewed,
     classificationError: record.classificationError ?? null,
+    processingOwnerId: record.processingOwnerId ?? null,
+    processingLeaseExpiresAt: record.processingLeaseExpiresAt ?? null,
   };
 }
