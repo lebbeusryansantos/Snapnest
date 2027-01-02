@@ -59,7 +59,7 @@ export function BulkActionBar({
       id="bulk-action-bar"
       role="region"
       aria-label="Bulk screenshot organization"
-      className="sticky top-[62px] lg:top-3 z-20 rounded-2xl border border-brand-border bg-surface/95 backdrop-blur-xs px-4 py-3.5 shadow-sm space-y-3"
+      className="sticky top-[62px] lg:top-3 z-20 rounded-xl border border-brand-border bg-surface/95 backdrop-blur-xs px-4 py-3 shadow-sm space-y-2.5"
     >
       {/* Top row: selection count + select all / deselect / exit */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">

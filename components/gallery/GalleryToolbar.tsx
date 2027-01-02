@@ -9,16 +9,11 @@ import {
   Grid3x3,
   LayoutGrid,
   List,
-  Plus,
   RotateCcw,
   Search,
   Square,
   X,
 } from "lucide-react";
-import type {
-  CategoryDefinition,
-  GalleryCategoryFilter,
-} from "@/lib/categories";
 import {
   hasActiveGalleryFilters,
   SORT_OPTION_LABELS,
@@ -32,10 +27,7 @@ import {
 
 interface GalleryToolbarProps {
   query: GalleryQueryState;
-  categories: readonly CategoryDefinition[];
-  countsByCategory: Record<string, number>;
   totalCount: number;
-  uncategorizedCount: number;
   filteredCount: number;
   density: GalleryDensity;
   viewMode: GalleryViewMode;
@@ -44,9 +36,7 @@ interface GalleryToolbarProps {
   onViewModeChange: (mode: GalleryViewMode) => void;
   onToggleSelectionMode: () => void;
   onOpenExport: () => void;
-  onOpenAddCategory: () => void;
   onSearchChange: (value: string) => void;
-  onCategoryChange: (filter: GalleryCategoryFilter) => void;
   onSourceChange: (filter: GallerySourceFilter) => void;
   onSortChange: (sortBy: GallerySortOption) => void;
   onResetFilters: () => void;
@@ -65,10 +55,7 @@ const DENSITY_OPTIONS: readonly {
 
 export function GalleryToolbar({
   query,
-  categories,
-  countsByCategory,
   totalCount,
-  uncategorizedCount,
   filteredCount,
   density,
   viewMode,
@@ -77,32 +64,19 @@ export function GalleryToolbar({
   onViewModeChange,
   onToggleSelectionMode,
   onOpenExport,
-  onOpenAddCategory,
   onSearchChange,
-  onCategoryChange,
   onSourceChange,
   onSortChange,
   onResetFilters,
 }: GalleryToolbarProps) {
   const filtersActive = hasActiveGalleryFilters(query);
 
-  const builtInCategories = categories.filter((c) => !c.isCustom);
-  const customCategories = categories.filter((c) => c.isCustom);
-
-  // Show quick pills for All, Uncategorized, populated categories, and whichever
-  // category is currently selected so the bar stays uncluttered with 13+ categories.
-  const quickCategoryPills = categories.filter(
-    (category) =>
-      (countsByCategory[category.id] ?? 0) > 0 ||
-      query.categoryFilter === category.id
-  );
-
   return (
-    <div className="space-y-3">
-      {/* Row 1: Search, status filter, sort, density/view controls, select mode, export */}
-      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+    <div className="space-y-2">
+      {/* Search, status filter, sort, density/view controls, select mode, export */}
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
         {/* Filename & metadata search */}
-        <div className="relative flex-1 min-w-0 xl:max-w-xs">
+        <div className="relative flex-1 min-w-0 xl:max-w-sm">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
@@ -120,8 +94,8 @@ export function GalleryToolbar({
                 onSearchChange("");
               }
             }}
-            placeholder="Search filename, category, format…"
-            className="min-h-[40px] w-full rounded-xl border border-control bg-surface py-2 pl-9 pr-9 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
+            placeholder="Search screenshots…"
+            className="min-h-[38px] w-full min-w-[185px] rounded-lg border border-control bg-surface py-1.5 pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
           />
           {query.searchQuery && (
             <button
@@ -129,7 +103,7 @@ export function GalleryToolbar({
               id="gallery-search-clear"
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -137,7 +111,7 @@ export function GalleryToolbar({
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Status filter */}
           <div className="relative inline-flex items-center">
             <Filter
@@ -153,7 +127,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSourceChange(event.target.value as GallerySourceFilter)
               }
-              className="min-h-[40px] rounded-xl border border-control bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[38px] rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(
                 Object.keys(SOURCE_FILTER_LABELS) as GallerySourceFilter[]
@@ -180,7 +154,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSortChange(event.target.value as GallerySortOption)
               }
-              className="min-h-[40px] rounded-xl border border-control bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[38px] rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(Object.keys(SORT_OPTION_LABELS) as GallerySortOption[]).map(
                 (key) => (
@@ -192,12 +166,12 @@ export function GalleryToolbar({
             </select>
           </div>
 
-          {/* Density segmented toggle (Small / Medium / Large) */}
+          {/* Density segmented toggle (Small / Medium / Large / List) */}
           <div
             id="gallery-density-control"
             role="group"
             aria-label="Gallery card size"
-            className="inline-flex items-center rounded-xl border border-control bg-surface p-0.5"
+            className="inline-flex items-center rounded-lg border border-control bg-surface p-0.5"
           >
             {DENSITY_OPTIONS.map((opt) => {
               const Icon = opt.icon;
@@ -214,7 +188,7 @@ export function GalleryToolbar({
                     onViewModeChange("grid");
                     onDensityChange(opt.id);
                   }}
-                  className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
                       ? "bg-brand-soft text-brand"
                       : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -225,10 +199,7 @@ export function GalleryToolbar({
                 </button>
               );
             })}
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-px bg-line"
-            />
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />
             <button
               type="button"
               id="gallery-view-list"
@@ -238,7 +209,7 @@ export function GalleryToolbar({
               onClick={() =>
                 onViewModeChange(viewMode === "list" ? "grid" : "list")
               }
-              className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === "list"
                   ? "bg-brand-soft text-brand"
                   : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -255,7 +226,7 @@ export function GalleryToolbar({
             id="gallery-select-mode-button"
             aria-pressed={selectionMode}
             onClick={onToggleSelectionMode}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               selectionMode
                 ? "border-brand bg-brand-soft text-brand"
                 : "border-control bg-surface text-ink hover:bg-subtle hover:border-control-hover"
@@ -265,149 +236,42 @@ export function GalleryToolbar({
             <span>{selectionMode ? "Selecting" : "Select"}</span>
           </button>
 
-          {/* Export ZIP */}
+          {/* Contextual Export ZIP */}
           <button
             type="button"
             id="gallery-export-zip-button"
             onClick={onOpenExport}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-            <span>Export ZIP</span>
+            <span className="hidden sm:inline">Export</span>
           </button>
         </div>
       </div>
 
-      {/* Row 2: Category selector + populated quick-filter pills + result count & reset */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          {/* Full category jump dropdown (gives 1-click access to all 13 built-in + custom categories) */}
-          <label htmlFor="gallery-category-select" className="sr-only">
-            Filter by any category
-          </label>
-          <select
-            id="gallery-category-select"
-            value={query.categoryFilter}
-            onChange={(event) =>
-              onCategoryChange(event.target.value as GalleryCategoryFilter)
-            }
-            className="min-h-[34px] rounded-full border border-control bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+      {/* Active filter summary & reset */}
+      {filtersActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted pt-0.5">
+          <span
+            id="gallery-filter-summary"
+            role="status"
+            aria-live="polite"
+            className="tabular-nums"
           >
-            <option value="all">All categories ({totalCount})</option>
-            <option value="uncategorized">
-              Uncategorized ({uncategorizedCount})
-            </option>
-            <optgroup label="Built-in Categories">
-              {builtInCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name} ({countsByCategory[category.id] ?? 0})
-                </option>
-              ))}
-            </optgroup>
-            {customCategories.length > 0 && (
-              <optgroup label="Custom Categories">
-                {customCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name} ({countsByCategory[category.id] ?? 0})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-
-          {/* Populated category quick pills */}
-          <div
-            role="tablist"
-            aria-label="Quick category filters"
-            className="flex flex-wrap items-center gap-1.5"
+            Showing <strong className="font-semibold text-ink">{filteredCount}</strong> of{" "}
+            {totalCount} screenshots
+          </span>
+          <button
+            type="button"
+            id="gallery-reset-filters-button"
+            onClick={onResetFilters}
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={query.categoryFilter === "all"}
-              onClick={() => onCategoryChange("all")}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                query.categoryFilter === "all"
-                  ? "border-brand-border bg-brand-soft text-brand"
-                  : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-              }`}
-            >
-              <span>All</span>
-              <span className="font-mono text-[11px] opacity-80">
-                {totalCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={query.categoryFilter === "uncategorized"}
-              onClick={() => onCategoryChange("uncategorized")}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                query.categoryFilter === "uncategorized"
-                  ? "border-brand-border bg-brand-soft text-brand"
-                  : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-              }`}
-            >
-              <span>Uncategorized</span>
-              <span className="font-mono text-[11px] opacity-80">
-                {uncategorizedCount}
-              </span>
-            </button>
-
-            {quickCategoryPills.map((category) => {
-              const isActive = query.categoryFilter === category.id;
-              const count = countsByCategory[category.id] ?? 0;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => onCategoryChange(category.id)}
-                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    isActive
-                      ? "border-brand-border bg-brand-soft text-brand"
-                      : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-                  }`}
-                >
-                  <span>{category.name}</span>
-                  <span className="font-mono text-[11px] opacity-80">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              id="toolbar-add-category-button"
-              onClick={onOpenAddCategory}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-dashed border-line-strong bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-brand hover:text-brand transition-colors cursor-pointer"
-            >
-              <Plus className="h-3 w-3" aria-hidden="true" />
-              <span>Add category</span>
-            </button>
-          </div>
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>Reset filters</span>
+          </button>
         </div>
-
-        {filtersActive && (
-          <div className="flex items-center gap-2.5 text-xs text-ink-muted shrink-0">
-            <span id="gallery-filter-summary" role="status" aria-live="polite">
-              Showing {filteredCount} of {totalCount}
-            </span>
-            <button
-              type="button"
-              id="gallery-reset-filters-button"
-              onClick={onResetFilters}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Reset</span>
-            </button>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

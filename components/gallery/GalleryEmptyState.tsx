@@ -13,7 +13,7 @@ export function GalleryEmptyState({
   return (
     <div
       id="gallery-empty-state"
-      className="rounded-2xl border border-line bg-surface px-6 py-12 text-center shadow-[0_1px_2px_rgba(28,32,38,0.03)]"
+      className="rounded-xl border border-line bg-surface px-6 py-10 text-center shadow-[0_1px_2px_rgba(28,32,38,0.03)]"
     >
       <div
         aria-hidden="true"

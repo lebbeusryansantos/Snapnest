@@ -486,7 +486,7 @@ function ScreenshotCardInner({
       data-screenshot-id={screenshot.id}
       data-selected={isSelected ? "true" : "false"}
       data-density={density}
-      className={`group flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
+      className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
         isSelected
           ? "border-brand ring-2 ring-brand/25"
           : "border-line hover:border-line-strong"

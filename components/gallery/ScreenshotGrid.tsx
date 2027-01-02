@@ -7,10 +7,7 @@ import { GalleryEmptyState } from "@/components/gallery/GalleryEmptyState";
 import { GalleryToolbar } from "@/components/gallery/GalleryToolbar";
 import { ScreenshotCard } from "@/components/gallery/ScreenshotCard";
 import { UploadSessionsBar } from "@/components/gallery/UploadSessionsBar";
-import type {
-  CategoryDefinition,
-  GalleryCategoryFilter,
-} from "@/lib/categories";
+import type { CategoryDefinition } from "@/lib/categories";
 import {
   hasActiveGalleryFilters,
   type GalleryDensity,
@@ -39,16 +36,14 @@ function getGridClasses(density: GalleryDensity): string {
   if (density === "large") {
     return "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3";
   }
-  return "grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  return "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 }
 
 interface ScreenshotGridProps {
   totalCount: number;
-  uncategorizedCount: number;
   filteredScreenshots: ScreenshotRecord[];
   categories: readonly CategoryDefinition[];
   customCategories: readonly CustomCategoryRecord[];
-  countsByCategory: Record<string, number>;
   uploadSessions: readonly UploadSessionSummary[];
   query: GalleryQueryState;
   density: GalleryDensity;
@@ -69,12 +64,16 @@ interface ScreenshotGridProps {
   onClearSelection: () => void;
   onExitSelectionMode: () => void;
   onBulkMove: (categoryId: string | null) => void;
-  onRequestAddCategory: (intent: { kind: "standalone" } | { kind: "single"; screenshotId: string } | { kind: "bulk" }) => void;
+  onRequestAddCategory: (
+    intent:
+      | { kind: "standalone" }
+      | { kind: "single"; screenshotId: string }
+      | { kind: "bulk" }
+  ) => void;
   onBulkExport: () => void;
   onBulkDelete: () => void;
   onOpenExport: () => void;
   onSearchChange: (value: string) => void;
-  onCategoryChange: (filter: GalleryCategoryFilter) => void;
   onSourceChange: (filter: GallerySourceFilter) => void;
   onSessionChange: (sessionId: string) => void;
   onSortChange: (sortBy: GallerySortOption) => void;
@@ -91,11 +90,9 @@ interface ScreenshotGridProps {
 
 export function ScreenshotGrid({
   totalCount,
-  uncategorizedCount,
   filteredScreenshots,
   categories,
   customCategories,
-  countsByCategory,
   uploadSessions,
   query,
   density,
@@ -121,7 +118,6 @@ export function ScreenshotGrid({
   onBulkDelete,
   onOpenExport,
   onSearchChange,
-  onCategoryChange,
   onSourceChange,
   onSessionChange,
   onSortChange,
@@ -157,10 +153,10 @@ export function ScreenshotGrid({
         {[0, 1, 2, 3].map((index) => (
           <div
             key={index}
-            className="overflow-hidden rounded-2xl border border-line bg-surface"
+            className="overflow-hidden rounded-xl border border-line bg-surface"
           >
             <div className="aspect-[16/10] animate-pulse bg-subtle/70" />
-            <div className="p-3.5 space-y-2">
+            <div className="p-3 space-y-2">
               <div className="h-4 w-3/4 animate-pulse rounded bg-subtle" />
               <div className="h-3 w-1/2 animate-pulse rounded bg-subtle" />
             </div>
@@ -196,23 +192,10 @@ export function ScreenshotGrid({
     selectedInViewCount === filteredScreenshots.length;
 
   return (
-    <div id="screenshot-gallery-grid" className="space-y-4">
-      <UploadSessionsBar
-        sessions={uploadSessions}
-        activeSessionId={query.sessionFilter}
-        totalCount={totalCount}
-        onSelectSession={(sessionId) => {
-          resetPagination();
-          onSessionChange(sessionId);
-        }}
-      />
-
+    <div id="screenshot-gallery-grid" className="space-y-3">
       <GalleryToolbar
         query={query}
-        categories={categories}
-        countsByCategory={countsByCategory}
         totalCount={totalCount}
-        uncategorizedCount={uncategorizedCount}
         filteredCount={filteredScreenshots.length}
         density={density}
         viewMode={viewMode}
@@ -227,14 +210,9 @@ export function ScreenshotGrid({
         }}
         onToggleSelectionMode={onToggleSelectionMode}
         onOpenExport={onOpenExport}
-        onOpenAddCategory={() => onRequestAddCategory({ kind: "standalone" })}
         onSearchChange={(val) => {
           resetPagination();
           onSearchChange(val);
-        }}
-        onCategoryChange={(filter) => {
-          resetPagination();
-          onCategoryChange(filter);
         }}
         onSourceChange={(filter) => {
           resetPagination();
@@ -247,6 +225,16 @@ export function ScreenshotGrid({
         onResetFilters={() => {
           resetPagination();
           onResetFilters();
+        }}
+      />
+
+      <UploadSessionsBar
+        sessions={uploadSessions}
+        activeSessionId={query.sessionFilter}
+        totalCount={totalCount}
+        onSelectSession={(sessionId) => {
+          resetPagination();
+          onSessionChange(sessionId);
         }}
       />
 
@@ -275,7 +263,7 @@ export function ScreenshotGrid({
           id="bulk-feedback-banner"
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sage-soft px-4 py-2.5 text-xs font-medium text-sage"
+          className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sage-soft px-3.5 py-2 text-xs font-medium text-sage"
         >
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -285,7 +273,7 @@ export function ScreenshotGrid({
             type="button"
             onClick={onDismissBulkFeedback}
             aria-label="Dismiss update message"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5 cursor-pointer"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-black/5 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -295,7 +283,7 @@ export function ScreenshotGrid({
       {filteredScreenshots.length === 0 ? (
         <div
           id="gallery-no-matches"
-          className="rounded-2xl border border-line bg-surface px-6 py-10 text-center"
+          className="rounded-xl border border-line bg-surface px-6 py-10 text-center"
         >
           <div
             aria-hidden="true"
@@ -319,7 +307,7 @@ export function ScreenshotGrid({
               resetPagination();
               onResetFilters();
             }}
-            className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-xl border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+            className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-lg border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
           >
             Show all screenshots ({totalCount})
           </button>
@@ -358,7 +346,7 @@ export function ScreenshotGrid({
 
           {remainingCount > 0 && (
             <div className="flex flex-col items-center gap-2 pt-2">
-              <p className="text-xs text-ink-muted">
+              <p className="text-xs text-ink-muted tabular-nums">
                 Showing {effectiveVisibleCount} of {filteredScreenshots.length}{" "}
                 screenshots
               </p>
@@ -366,7 +354,7 @@ export function ScreenshotGrid({
                 type="button"
                 id="load-more-screenshots-button"
                 onClick={() => setVisibleCount((prev) => prev + pageSize)}
-                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
               >
                 Show more ({Math.min(pageSize, remainingCount)} of{" "}
                 {remainingCount} remaining)

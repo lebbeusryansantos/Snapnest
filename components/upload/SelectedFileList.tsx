@@ -46,10 +46,20 @@ export function SelectedFileList({
 }: SelectedFileListProps) {
   const totalBytes = files.reduce((sum, item) => sum + item.size, 0);
   const totalDuplicates = savedDuplicateCount + batchDuplicateCount;
-  const selectionSummary =
-    files.length === 0
-      ? "No images selected yet."
-      : `${files.length} ${files.length === 1 ? "image" : "images"} selected.`;
+  const hasVisibleContent =
+    files.length > 0 ||
+    rejectedFiles.length > 0 ||
+    totalDuplicates > 0 ||
+    isSaving ||
+    Boolean(saveSummary && saveSummary.total > 0);
+
+  if (!hasVisibleContent) {
+    return null;
+  }
+
+  const selectionSummary = `${files.length} ${
+    files.length === 1 ? "image" : "images"
+  } ready to save.`;
 
   const progressPercent =
     saveProgress && saveProgress.total > 0
@@ -271,50 +281,33 @@ export function SelectedFileList({
         </div>
       )}
 
-      {/* Selection status bar + Save/Clear actions + staged file list */}
-      <div className="rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-          <div
-            role="status"
-            aria-live="polite"
-            id="upload-selection-status"
-            className="flex items-center gap-2 text-sm"
-          >
-            {files.length > 0 ? (
+      {/* Selection status bar + Save/Clear actions + staged file list (rendered only when files are staged) */}
+      {files.length > 0 && (
+        <div className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(28,32,38,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+            <div
+              role="status"
+              aria-live="polite"
+              id="upload-selection-status"
+              className="flex items-center gap-2 text-sm"
+            >
               <CheckCircle2
                 className="h-4 w-4 text-brand shrink-0"
                 aria-hidden="true"
               />
-            ) : (
-              <FileImage
-                className="h-4 w-4 text-ink-muted shrink-0"
-                aria-hidden="true"
-              />
-            )}
-            <span
-              className={
-                files.length > 0
-                  ? "font-medium text-ink"
-                  : "text-ink-secondary"
-              }
-            >
-              {selectionSummary}
-            </span>
-            {files.length > 0 && (
+              <span className="font-medium text-ink">{selectionSummary}</span>
               <span className="text-xs text-ink-muted font-mono">
                 ({formatFileSize(totalBytes)} total)
               </span>
-            )}
-          </div>
+            </div>
 
-          {files.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 id="clear-selection-button"
                 disabled={isSaving}
                 onClick={onClearAll}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear selection</span>
@@ -325,7 +318,7 @@ export function SelectedFileList({
                 id="save-screenshots-button"
                 disabled={isSaving}
                 onClick={onSaveFiles}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {isSaving ? (
                   <Loader2
@@ -338,72 +331,66 @@ export function SelectedFileList({
                     aria-hidden="true"
                   />
                 )}
-                <span>
-                  {isSaving ? "Saving…" : "Save Screenshots"}
-                </span>
+                <span>{isSaving ? "Saving…" : "Save Screenshots"}</span>
               </button>
             </div>
-          )}
-        </div>
+          </div>
 
-        {files.length > 0 && (
-          <>
-            <div className="border-t border-line bg-canvas/60 px-4 py-2 sm:px-5 text-xs text-ink-muted">
-              Review your selected files, then click{" "}
-              <span className="font-medium text-ink-secondary">
-                Save Screenshots
-              </span>{" "}
-              to store them locally in your browser.
-            </div>
-            <ul
-              aria-label="Selected screenshot files"
-              className="divide-y divide-line max-h-72 overflow-y-auto"
-            >
-              {files.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 hover:bg-canvas/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+          <div className="border-t border-line bg-canvas/60 px-4 py-1.5 sm:px-5 text-xs text-ink-muted">
+            Review your selected files, then click{" "}
+            <span className="font-medium text-ink-secondary">
+              Save Screenshots
+            </span>{" "}
+            to store them locally in your browser.
+          </div>
+          <ul
+            aria-label="Selected screenshot files"
+            className="divide-y divide-line max-h-64 overflow-y-auto"
+          >
+            {files.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 hover:bg-canvas/50 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                  >
+                    <FileImage className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm font-medium text-ink truncate"
+                      title={item.name}
                     >
-                      <FileImage className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className="text-sm font-medium text-ink truncate"
-                        title={item.name}
-                      >
-                        {item.name}
-                      </p>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
-                        <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
-                          {item.extensionLabel}
-                        </span>
-                        <span className="font-mono">
-                          {formatFileSize(item.size)}
-                        </span>
-                      </div>
+                      {item.name}
+                    </p>
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
+                      <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
+                        {item.extensionLabel}
+                      </span>
+                      <span className="font-mono">
+                        {formatFileSize(item.size)}
+                      </span>
                     </div>
                   </div>
+                </div>
 
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => onRemoveFile(item.id)}
-                    aria-label={`Remove ${item.name}`}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink disabled:opacity-40 transition-colors cursor-pointer"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => onRemoveFile(item.id)}
+                  aria-label={`Remove ${item.name}`}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

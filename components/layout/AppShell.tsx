@@ -236,7 +236,7 @@ export function AppShell({ children }: AppShellProps) {
       )}
 
       {/* Desktop & iPad Pro persistent sidebar (>= 1024px) */}
-      <aside className="hidden lg:block lg:w-64 shrink-0 border-r border-line bg-surface lg:sticky lg:top-0 lg:h-screen">
+      <aside className="hidden lg:block lg:w-60 shrink-0 border-r border-line bg-surface lg:sticky lg:top-0 lg:h-screen">
         <Sidebar />
       </aside>
 
@@ -244,9 +244,9 @@ export function AppShell({ children }: AppShellProps) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:px-8 xl:px-10 lg:py-9 focus:outline-none"
+        className="flex-1 min-w-0 px-4 py-4 sm:px-6 md:px-7 lg:px-8 lg:py-6 focus:outline-none"
       >
-        <div id="overview-top" className="mx-auto w-full max-w-5xl">
+        <div id="overview-top" className="mx-auto w-full max-w-6xl">
           {children}
         </div>
       </main>

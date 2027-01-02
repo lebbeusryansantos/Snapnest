@@ -87,45 +87,47 @@ export function Sidebar({
   const pathname = usePathname();
   const isHome = pathname === "/";
 
+  const itemHeightClass = showCloseButton ? "min-h-[40px]" : "min-h-[36px]";
+
   return (
     <div className="flex h-full flex-col bg-surface">
-      {/* Brand header */}
-      <div className="flex items-center justify-between gap-2 px-5 py-5 border-b border-line">
+      {/* Compact brand header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-line">
         <Link
           href="/"
           onClick={() => onCloseMobile?.()}
           className="min-w-0 focus-visible:rounded-lg"
         >
-          <SnapnestLogo showTagline />
+          <SnapnestLogo size="sm" showTagline />
         </Link>
         {showCloseButton && onCloseMobile && (
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Navigation */}
+      {/* Navigation: structured cleanly so Workspace, Tools, and Product fit at 1280x720 without scrolling */}
       <nav
         aria-label="Main navigation"
-        className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
+        className="flex-1 overflow-y-auto px-3 py-3 space-y-4"
       >
         <div>
-          <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <p className="px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             Workspace
           </p>
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = isHome && item.id === "overview";
               const itemClasses = isActive
-                ? "flex min-h-[40px] items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand transition-colors"
-                : "flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors";
+                ? `flex ${itemHeightClass} items-center gap-2.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[13px] font-medium text-brand transition-colors`
+                : `flex ${itemHeightClass} items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors`;
 
               if (isHome) {
                 return (
@@ -162,11 +164,11 @@ export function Sidebar({
           </ul>
         </div>
 
-        <div>
-          <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="pt-3 border-t border-line">
+          <p className="px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             Tools
           </p>
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             <li>
               {isHome ? (
                 <button
@@ -176,7 +178,7 @@ export function Sidebar({
                     dispatchSnapnestNav("export-zip");
                     onCloseMobile?.();
                   }}
-                  className="flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+                  className={`flex ${itemHeightClass} w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer`}
                 >
                   <Download
                     className="h-4 w-4 shrink-0 text-brand"
@@ -189,7 +191,7 @@ export function Sidebar({
                   href="/#export-zip"
                   id="sidebar-export-zip-button"
                   onClick={() => onCloseMobile?.()}
-                  className="flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                  className={`flex ${itemHeightClass} w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors`}
                 >
                   <Download
                     className="h-4 w-4 shrink-0 text-brand"
@@ -202,11 +204,11 @@ export function Sidebar({
           </ul>
         </div>
 
-        <div>
-          <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="pt-3 border-t border-line">
+          <p className="px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             Product
           </p>
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             {INFO_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -218,8 +220,8 @@ export function Sidebar({
                     aria-current={isActive ? "page" : undefined}
                     className={
                       isActive
-                        ? "flex min-h-[40px] items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand transition-colors"
-                        : "flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                        ? `flex ${itemHeightClass} items-center gap-2.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[13px] font-medium text-brand transition-colors`
+                        : `flex ${itemHeightClass} items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors`
                     }
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -232,25 +234,25 @@ export function Sidebar({
         </div>
       </nav>
 
-      {/* Local-first footer */}
-      <div className="p-4 border-t border-line">
-        <div className="rounded-xl bg-canvas border border-line px-3.5 py-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-ink">
-            <HardDrive
-              className="h-3.5 w-3.5 text-brand shrink-0"
-              aria-hidden="true"
-            />
-            <span>Local-first &amp; private</span>
-          </div>
-          <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
-            Screenshots stay in this browser. First AI run downloads ~126–154 MB
-            of CLIP weights into browser cache (re-downloaded if cleared or
-            evicted).
-          </p>
-          <p className="mt-2 text-[11px] font-medium text-ink-muted">
-            Phase 06 · Smart Library
-          </p>
+      {/* Condensed local-first status footer */}
+      <div className="px-3.5 py-3 border-t border-line bg-canvas/70">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
+          <HardDrive
+            className="h-3.5 w-3.5 text-brand shrink-0"
+            aria-hidden="true"
+          />
+          <span>Local-first &amp; private</span>
         </div>
+        <p className="mt-0.5 text-[11px] text-ink-muted leading-snug">
+          Stored in this browser only.{" "}
+          <Link
+            href="/about"
+            onClick={() => onCloseMobile?.()}
+            className="font-medium text-brand hover:underline"
+          >
+            How it works
+          </Link>
+        </p>
       </div>
     </div>
   );

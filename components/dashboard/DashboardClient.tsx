@@ -18,7 +18,6 @@ import {
 import { AIOrganizerBar } from "@/components/ai/AIOrganizerBar";
 import { CategoryCard } from "@/components/dashboard/CategoryCard";
 import { Header } from "@/components/dashboard/Header";
-import { StatCard } from "@/components/dashboard/StatCard";
 import { ExportZipDialog } from "@/components/export/ExportZipDialog";
 import { AddCategoryModal } from "@/components/gallery/AddCategoryModal";
 import {
@@ -27,6 +26,10 @@ import {
 } from "@/components/gallery/DeleteConfirmDialog";
 import { ScreenshotGrid } from "@/components/gallery/ScreenshotGrid";
 import { ScreenshotPreview } from "@/components/gallery/ScreenshotPreview";
+import {
+  CATEGORY_ACCENT_STYLES,
+  CategoryIcon,
+} from "@/components/ui/CategoryIcon";
 import { SelectedFileList } from "@/components/upload/SelectedFileList";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { useAIClassification } from "@/hooks/useAIClassification";
@@ -55,7 +58,6 @@ import {
 import type { SaveBatchSummary, ScreenshotRecord } from "@/types/screenshot";
 import type {
   CategoryPreviewItem,
-  OverviewStatItem,
   RejectedUploadFile,
   SelectedUploadFile,
 } from "@/types/upload";
@@ -162,7 +164,7 @@ export function DashboardClient() {
     quota: number;
   } | null>(null);
 
-  // Measure browser-reported storage estimate when available (non-blocking, honest).
+  // Measure browser-reported storage estimate when available (non-blocking).
   useEffect(() => {
     let cancelled = false;
     async function measureStorage() {
@@ -196,7 +198,7 @@ export function DashboardClient() {
     };
   }, [totalCount]);
 
-  // Handle navigation actions dispatched by Sidebar / Tablet nav (works even on repeated clicks).
+  // Handle navigation actions dispatched by Sidebar / Tablet nav.
   useEffect(() => {
     function handleNavigateEvent(event: Event) {
       const detail = (event as CustomEvent<{ target?: string }>).detail;
@@ -216,6 +218,7 @@ export function DashboardClient() {
           block: "start",
         });
       } else if (target === "categories") {
+        setShowAllCollections(true);
         collectionsSectionRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "start",
@@ -253,6 +256,7 @@ export function DashboardClient() {
             : prev
         );
       } else if (hash === "#collections-section") {
+        setShowAllCollections(true);
         collectionsSectionRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "start",
@@ -337,54 +341,6 @@ export function DashboardClient() {
     return nextRecord ? () => setPreviewTargetId(nextRecord.id) : null;
   }, [filteredScreenshots, activePreviewIndex]);
 
-  const stats: OverviewStatItem[] = useMemo(
-    () => [
-      {
-        id: "total-screenshots",
-        label: "Total Screenshots",
-        value: totalCount,
-        hint:
-          totalCount === 0
-            ? "No screenshots saved yet"
-            : `${uploadSessions.length} ${
-                uploadSessions.length === 1 ? "upload session" : "upload sessions"
-              } · ${manuallyReviewedCount} manual`,
-        iconName: "screenshots",
-      },
-      {
-        id: "categories",
-        label: "Active Categories",
-        value: populatedCategoryCount,
-        hint: `of ${allCategories.length} categories (${customCategories.length} custom)`,
-        iconName: "categories",
-      },
-      {
-        id: "uncategorized",
-        label: "Uncategorized",
-        value: uncategorizedCount,
-        hint:
-          totalCount === 0
-            ? "Waiting for screenshots"
-            : uncategorizedCount === 0
-              ? "Everything is organized"
-              : eligibleForAiCount > 0
-                ? `${eligibleForAiCount} ready for AI organization`
-                : "Uncertain or manually kept here",
-        iconName: "uncategorized",
-      },
-    ],
-    [
-      totalCount,
-      uploadSessions.length,
-      manuallyReviewedCount,
-      populatedCategoryCount,
-      allCategories.length,
-      customCategories.length,
-      uncategorizedCount,
-      eligibleForAiCount,
-    ]
-  );
-
   const allCollectionCards: Array<
     CategoryPreviewItem & { filterId: GalleryCategoryFilter }
   > = useMemo(() => {
@@ -414,32 +370,26 @@ export function DashboardClient() {
     return items;
   }, [allCategories, countsByCategory, uncategorizedCount]);
 
-  // Display populated collections (or top 6 built-ins when empty) by default to
-  // keep the overview calm, with a 1-click toggle to reveal every category.
-  const visibleCollectionCards = useMemo(() => {
-    if (showAllCollections) return allCollectionCards;
+  // Compact rail shows populated categories, custom categories, and active filter.
+  const railCategories = useMemo(
+    () =>
+      allCategories.filter(
+        (category) =>
+          (countsByCategory[category.id] ?? 0) > 0 ||
+          category.isCustom ||
+          galleryQuery.categoryFilter === category.id
+      ),
+    [allCategories, countsByCategory, galleryQuery.categoryFilter]
+  );
 
-    const populated = allCollectionCards.filter(
-      (item) =>
-        item.count > 0 ||
-        item.isCustom ||
-        item.filterId === "uncategorized" ||
-        galleryQuery.categoryFilter === item.filterId
-    );
-
-    if (populated.length <= 1) {
-      // Empty library: show first 5 representative categories + Uncategorized
-      return [
-        ...allCollectionCards.slice(0, 5),
-        allCollectionCards[allCollectionCards.length - 1],
-      ];
-    }
-
-    return populated;
-  }, [showAllCollections, allCollectionCards, galleryQuery.categoryFilter]);
-
-  const hiddenCollectionCount =
-    allCollectionCards.length - visibleCollectionCards.length;
+  const builtInCategories = useMemo(
+    () => allCategories.filter((c) => !c.isCustom),
+    [allCategories]
+  );
+  const customCategoryDefs = useMemo(
+    () => allCategories.filter((c) => c.isCustom),
+    [allCategories]
+  );
 
   const handleDensityChange = useCallback((next: GalleryDensity) => {
     saveGalleryDensity(next);
@@ -524,10 +474,6 @@ export function DashboardClient() {
         ...prev,
         categoryFilter: prev.categoryFilter === filterId ? "all" : filterId,
       }));
-      gallerySectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
     },
     []
   );
@@ -790,11 +736,30 @@ export function DashboardClient() {
   }, [addCategoryIntent, screenshots, validSelectedIds.size]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
+      {/* Compact gallery-first header with inline stats strip */}
       <Header
         totalCount={totalCount}
+        populatedCategoryCount={populatedCategoryCount}
+        totalCategoryCount={allCategories.length}
+        customCategoryCount={customCategories.length}
+        uncategorizedCount={uncategorizedCount}
+        uploadSessionCount={uploadSessions.length}
+        storageUsageLabel={
+          storageEstimate ? formatFileSize(storageEstimate.usage) : null
+        }
         onUploadClick={handleTriggerUpload}
         onExportClick={() => handleOpenExportDialog("all")}
+        onUncategorizedClick={() => {
+          setGalleryQuery((prev) => ({
+            ...prev,
+            categoryFilter: "uncategorized",
+          }));
+          gallerySectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }}
       />
 
       {/* Storage or manual-action error banner */}
@@ -802,7 +767,7 @@ export function DashboardClient() {
         <div
           id="storage-error-banner"
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn-border bg-warn-soft px-4 py-3.5 text-sm text-warn-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn-border bg-warn-soft px-4 py-3 text-sm text-warn-ink"
         >
           <div className="flex items-start gap-2.5 min-w-0">
             <AlertCircle
@@ -825,197 +790,249 @@ export function DashboardClient() {
         </div>
       )}
 
-      {/* Overview statistics */}
-      <section aria-labelledby="overview-stats-heading">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="overview-stats-heading"
-            className="text-sm font-semibold text-ink"
-          >
-            Overview
-          </h2>
-          <span className="text-xs text-ink-muted">
-            Local library · IndexedDB
-            {storageEstimate
-              ? ` · ~${formatFileSize(storageEstimate.usage)} browser storage used`
-              : ""}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {stats.map((stat) => (
-            <StatCard key={stat.id} stat={stat} />
-          ))}
-        </div>
-      </section>
-
-      {/* Local AI organizer */}
-      <AIOrganizerBar
-        modelStatus={modelStatus}
-        isClassifying={isClassifying}
-        batchProgress={batchProgress}
-        batchSummary={batchSummary}
-        aiError={aiError}
-        eligibleCount={eligibleForAiCount}
-        reclassifiableAiCount={reclassifiableAiCount}
-        outdatedAiCount={outdatedAiCount}
-        manuallyReviewedCount={manuallyReviewedCount}
-        failedCount={failedAiCount}
-        totalCount={totalCount}
-        autoClassifyOnUpload={autoClassifyOnUpload}
-        onToggleAutoClassify={setAutoClassifyOnUpload}
-        onOrganizeClick={() => void organizeEligible(screenshots)}
-        onReclassifyAiClick={(onlyOutdated) =>
-          void reclassifyEligibleAI(screenshots, { onlyOutdated })
-        }
-        onRetryFailedClick={() => void retryFailed(screenshots)}
-        onCancelClick={cancelClassification}
-        onDismissSummary={dismissSummary}
-        onDismissError={dismissError}
-      />
-
-      {/* Functional collections (clickable filters across built-in + custom categories) */}
-      <section
-        ref={collectionsSectionRef}
-        id="collections-section"
-        aria-labelledby="collections-heading"
-        className="scroll-mt-20 space-y-3.5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="collections-heading"
-              className="text-sm font-semibold text-ink"
-            >
-              Your Collections
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Click any category to filter your library below
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              id="collections-add-category-button"
-              onClick={() => setAddCategoryIntent({ kind: "standalone" })}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-              <span>
-                {customCategories.length > 0
-                  ? `Custom categories (${customCategories.length})`
-                  : "Add custom category"}
-              </span>
-            </button>
-
-            {(hiddenCollectionCount > 0 || showAllCollections) && (
-              <button
-                type="button"
-                id="toggle-all-collections-button"
-                onClick={() => setShowAllCollections((prev) => !prev)}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
-              >
-                {showAllCollections ? (
-                  <>
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Show active only</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Show all {allCollectionCards.length}</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleCollectionCards.map((category) => (
-            <CategoryCard
-              key={category.id}
-              category={category}
-              compact={visibleCollectionCards.length > 6}
-              isSelected={galleryQuery.categoryFilter === category.filterId}
-              onSelect={() => handleSelectCollectionCard(category.filterId)}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Upload interface */}
-      <section
-        ref={uploadSectionRef}
-        aria-labelledby="upload-section-heading"
-        className="space-y-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2
-            id="upload-section-heading"
-            className="text-sm font-semibold text-ink"
-          >
-            Upload Screenshots
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Each save creates a timestamped upload session in your local library
-          </p>
-        </div>
-
-        <UploadDropzone
-          inputRef={fileInputRef}
-          onFilesAdded={handleFilesAdded}
-          selectedCount={selectedFiles.length}
-          disabled={isSaving}
+      {/* Compact AI organizer + compact upload strip */}
+      <div className="space-y-2.5">
+        <AIOrganizerBar
+          modelStatus={modelStatus}
+          isClassifying={isClassifying}
+          batchProgress={batchProgress}
+          batchSummary={batchSummary}
+          aiError={aiError}
+          eligibleCount={eligibleForAiCount}
+          reclassifiableAiCount={reclassifiableAiCount}
+          outdatedAiCount={outdatedAiCount}
+          manuallyReviewedCount={manuallyReviewedCount}
+          failedCount={failedAiCount}
+          totalCount={totalCount}
+          autoClassifyOnUpload={autoClassifyOnUpload}
+          onToggleAutoClassify={setAutoClassifyOnUpload}
+          onOrganizeClick={() => void organizeEligible(screenshots)}
+          onReclassifyAiClick={(onlyOutdated) =>
+            void reclassifyEligibleAI(screenshots, { onlyOutdated })
+          }
+          onRetryFailedClick={() => void retryFailed(screenshots)}
+          onCancelClick={cancelClassification}
+          onDismissSummary={dismissSummary}
+          onDismissError={dismissError}
         />
 
-        <SelectedFileList
-          files={selectedFiles}
-          rejectedFiles={rejectedFiles}
-          savedDuplicateCount={savedDuplicateCount}
-          batchDuplicateCount={batchDuplicateCount}
-          isSaving={isSaving}
-          saveProgress={saveProgress}
-          saveSummary={saveSummary}
-          onRemoveFile={handleRemoveFile}
-          onClearAll={handleClearAll}
-          onSaveFiles={() => void handleSaveFiles()}
-          onDismissAlerts={handleDismissAlerts}
-          onDismissSummary={() => setSaveSummary(null)}
-        />
-      </section>
+        <section
+          ref={uploadSectionRef}
+          aria-label="Upload screenshots"
+          className="space-y-2.5"
+        >
+          <UploadDropzone
+            inputRef={fileInputRef}
+            onFilesAdded={handleFilesAdded}
+            selectedCount={selectedFiles.length}
+            compact={totalCount > 0}
+            disabled={isSaving}
+          />
 
-      {/* Saved screenshot gallery with sessions, density, view mode, search, bulk controls, filters & sorting */}
+          <SelectedFileList
+            files={selectedFiles}
+            rejectedFiles={rejectedFiles}
+            savedDuplicateCount={savedDuplicateCount}
+            batchDuplicateCount={batchDuplicateCount}
+            isSaving={isSaving}
+            saveProgress={saveProgress}
+            saveSummary={saveSummary}
+            onRemoveFile={handleRemoveFile}
+            onClearAll={handleClearAll}
+            onSaveFiles={() => void handleSaveFiles()}
+            onDismissAlerts={handleDismissAlerts}
+            onDismissSummary={() => setSaveSummary(null)}
+          />
+        </section>
+      </div>
+
+      {/* Primary Gallery Workspace: unified Collections rail + Toolbar + Screenshot Grid */}
       <section
         ref={gallerySectionRef}
         id="screenshot-gallery"
         aria-labelledby="recent-uploads-heading"
-        className="scroll-mt-20"
+        className="scroll-mt-20 pt-2 border-t border-line space-y-3"
       >
         <span id="uncategorized" className="sr-only" aria-hidden="true" />
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2
-            id="recent-uploads-heading"
-            className="text-sm font-semibold text-ink"
-          >
-            Screenshot Library
-          </h2>
-          <span className="text-xs text-ink-muted">
-            {totalCount === 0
-              ? "Saved screenshots"
-              : `${totalCount} ${
-                  totalCount === 1 ? "screenshot" : "screenshots"
-                } stored locally`}
-          </span>
-        </div>
+        <h2 id="recent-uploads-heading" className="sr-only">
+          Screenshot Library
+        </h2>
+
+        {/* Compact Collections / Category navigation rail */}
+        <section
+          ref={collectionsSectionRef}
+          id="collections-section"
+          aria-label="Browse by category"
+          className="scroll-mt-20 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Scannable category filter pills + jump select + expand/add controls */}
+            <div
+              role="tablist"
+              aria-label="Filter screenshots by category"
+              className="contents"
+            >
+              <label htmlFor="gallery-category-select" className="sr-only">
+                Jump to any category
+              </label>
+              <select
+                id="gallery-category-select"
+                value={galleryQuery.categoryFilter}
+                onChange={(event) =>
+                  handleCategoryChange(
+                    event.target.value as GalleryCategoryFilter
+                  )
+                }
+                className="min-h-[32px] rounded-full border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+              >
+                <option value="all">All categories ({totalCount})</option>
+                <option value="uncategorized">
+                  Uncategorized ({uncategorizedCount})
+                </option>
+                <optgroup label="Built-in Categories">
+                  {builtInCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name} ({countsByCategory[category.id] ?? 0})
+                    </option>
+                  ))}
+                </optgroup>
+                {customCategoryDefs.length > 0 && (
+                  <optgroup label="Custom Categories">
+                    {customCategoryDefs.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name} ({countsByCategory[category.id] ?? 0})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={galleryQuery.categoryFilter === "all"}
+                onClick={() => handleCategoryChange("all")}
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  galleryQuery.categoryFilter === "all"
+                    ? "border-brand-border bg-brand-soft text-brand"
+                    : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                }`}
+              >
+                <span>All</span>
+                <span className="font-mono text-[11px] tabular-nums opacity-85">
+                  {totalCount}
+                </span>
+              </button>
+
+              {railCategories.map((category) => {
+                const isActive = galleryQuery.categoryFilter === category.id;
+                const count = countsByCategory[category.id] ?? 0;
+                const accent = CATEGORY_ACCENT_STYLES[category.accent];
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSelectCollectionCard(category.id)}
+                    className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "border-brand bg-brand-soft text-brand"
+                        : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex items-center ${accent.iconText}`}
+                      aria-hidden="true"
+                    >
+                      <CategoryIcon
+                        iconName={category.iconName}
+                        className="h-3.5 w-3.5"
+                      />
+                    </span>
+                    <span>{category.name}</span>
+                    <span className="font-mono text-[11px] tabular-nums opacity-85">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={galleryQuery.categoryFilter === "uncategorized"}
+                onClick={() => handleSelectCollectionCard("uncategorized")}
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  galleryQuery.categoryFilter === "uncategorized"
+                    ? "border-brand bg-brand-soft text-brand"
+                    : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                }`}
+              >
+                <span>Uncategorized</span>
+                <span className="font-mono text-[11px] tabular-nums opacity-85">
+                  {uncategorizedCount}
+                </span>
+              </button>
+            </div>
+
+            {/* Inline expand all categories + Custom categories manager */}
+            <button
+              type="button"
+              id="collections-add-category-button"
+              onClick={() => setAddCategoryIntent({ kind: "standalone" })}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-dashed border-control bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-brand transition-colors cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span>
+                {customCategories.length > 0
+                  ? `Custom (${customCategories.length})`
+                  : "Add category"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="toggle-all-collections-button"
+              aria-expanded={showAllCollections}
+              onClick={() => setShowAllCollections((prev) => !prev)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
+            >
+              {showAllCollections ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hide grid</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>All {allCollectionCards.length}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Expandable full categories directory grid */}
+          {showAllCollections && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 pt-1">
+              {allCollectionCards.map((category) => (
+                <CategoryCard
+                  key={category.id}
+                  category={category}
+                  compact
+                  isSelected={galleryQuery.categoryFilter === category.filterId}
+                  onSelect={() => handleSelectCollectionCard(category.filterId)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
 
         <ScreenshotGrid
           totalCount={totalCount}
-          uncategorizedCount={uncategorizedCount}
           filteredScreenshots={filteredScreenshots}
           categories={allCategories}
           customCategories={customCategories}
-          countsByCategory={countsByCategory}
           uploadSessions={uploadSessions}
           query={galleryQuery}
           density={density}
@@ -1043,7 +1060,6 @@ export function DashboardClient() {
             handleOpenExportDialog(defaultToolbarExportScope)
           }
           onSearchChange={handleSearchChange}
-          onCategoryChange={handleCategoryChange}
           onSourceChange={handleSourceChange}
           onSessionChange={handleSessionChange}
           onSortChange={handleSortChange}
