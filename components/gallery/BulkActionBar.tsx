@@ -86,7 +86,7 @@ export function BulkActionBar({
             onClick={
               allFilteredSelected ? onClearSelection : onSelectAllFiltered
             }
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
           >
             {allFilteredSelected ? (
               <Square className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
@@ -148,7 +148,7 @@ export function BulkActionBar({
               }
               setTargetCategory(value);
             }}
-            className="min-h-[36px] rounded-xl border border-line-strong bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+            className="min-h-[36px] rounded-xl border border-control bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
           >
             <option value="uncategorized">Uncategorized</option>
             <optgroup label="Built-in Categories">
@@ -202,7 +202,7 @@ export function BulkActionBar({
             id="bulk-export-zip-button"
             disabled={isBusy || selectedCount === 0}
             onClick={onBulkExport}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             <span>Export ZIP</span>

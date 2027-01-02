@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Briefcase,
+  Camera,
   FileText,
   Gamepad2,
   GraduationCap,
@@ -9,12 +10,11 @@ import {
   MessageSquare,
   Music,
   Newspaper,
+  Shapes,
   Share2,
   ShoppingBag,
   Smile,
   Tag,
-  Camera,
-  Shapes,
 } from "lucide-react";
 import type { CategoryAccent, CategoryIconName } from "@/types/upload";
 
@@ -39,6 +39,10 @@ export const CATEGORY_ICON_MAP: Record<
   uncategorized: Inbox,
 };
 
+/**
+ * Semantic token-backed category accent styles defined in `app/globals.css`
+ * and verified in `lib/design-tokens.ts` (all fg/bg pairs >= 6.0:1).
+ */
 export const CATEGORY_ACCENT_STYLES: Record<
   CategoryAccent,
   {
@@ -49,76 +53,76 @@ export const CATEGORY_ACCENT_STYLES: Record<
   }
 > = {
   blue: {
-    iconBg: "bg-brand-soft",
-    iconText: "text-brand",
-    dot: "bg-brand",
-    badge: "border-brand-border bg-brand-soft/95 text-brand",
+    iconBg: "bg-cat-blue-bg",
+    iconText: "text-cat-blue-fg",
+    dot: "bg-cat-blue-fg",
+    badge: "border-cat-blue-border bg-cat-blue-bg text-cat-blue-fg",
   },
   sage: {
-    iconBg: "bg-sage-soft",
-    iconText: "text-sage",
-    dot: "bg-sage",
-    badge: "border-emerald-200/80 bg-sage-soft/95 text-sage",
+    iconBg: "bg-cat-sage-bg",
+    iconText: "text-cat-sage-fg",
+    dot: "bg-cat-sage-fg",
+    badge: "border-cat-sage-border bg-cat-sage-bg text-cat-sage-fg",
   },
   indigo: {
-    iconBg: "bg-indigo-50",
-    iconText: "text-indigo-700",
-    dot: "bg-indigo-600",
-    badge: "border-indigo-200/80 bg-indigo-50/95 text-indigo-700",
+    iconBg: "bg-cat-indigo-bg",
+    iconText: "text-cat-indigo-fg",
+    dot: "bg-cat-indigo-fg",
+    badge: "border-cat-indigo-border bg-cat-indigo-bg text-cat-indigo-fg",
   },
   sky: {
-    iconBg: "bg-sky-50",
-    iconText: "text-sky-700",
-    dot: "bg-sky-600",
-    badge: "border-sky-200/80 bg-sky-50/95 text-sky-700",
+    iconBg: "bg-cat-sky-bg",
+    iconText: "text-cat-sky-fg",
+    dot: "bg-cat-sky-fg",
+    badge: "border-cat-sky-border bg-cat-sky-bg text-cat-sky-fg",
   },
   rose: {
-    iconBg: "bg-rose-50",
-    iconText: "text-rose-700",
-    dot: "bg-rose-600",
-    badge: "border-rose-200/80 bg-rose-50/95 text-rose-700",
+    iconBg: "bg-cat-rose-bg",
+    iconText: "text-cat-rose-fg",
+    dot: "bg-cat-rose-fg",
+    badge: "border-cat-rose-border bg-cat-rose-bg text-cat-rose-fg",
   },
   violet: {
-    iconBg: "bg-violet-50",
-    iconText: "text-violet-700",
-    dot: "bg-violet-600",
-    badge: "border-violet-200/80 bg-violet-50/95 text-violet-700",
+    iconBg: "bg-cat-violet-bg",
+    iconText: "text-cat-violet-fg",
+    dot: "bg-cat-violet-fg",
+    badge: "border-cat-violet-border bg-cat-violet-bg text-cat-violet-fg",
   },
   teal: {
-    iconBg: "bg-teal-50",
-    iconText: "text-teal-700",
-    dot: "bg-teal-600",
-    badge: "border-teal-200/80 bg-teal-50/95 text-teal-700",
+    iconBg: "bg-cat-teal-bg",
+    iconText: "text-cat-teal-fg",
+    dot: "bg-cat-teal-fg",
+    badge: "border-cat-teal-border bg-cat-teal-bg text-cat-teal-fg",
   },
   amber: {
-    iconBg: "bg-amber-50",
-    iconText: "text-amber-800",
-    dot: "bg-amber-600",
-    badge: "border-amber-200/80 bg-amber-50/95 text-amber-800",
+    iconBg: "bg-cat-amber-bg",
+    iconText: "text-cat-amber-fg",
+    dot: "bg-cat-amber-fg",
+    badge: "border-cat-amber-border bg-cat-amber-bg text-cat-amber-fg",
   },
   slate: {
-    iconBg: "bg-slate-soft",
-    iconText: "text-slate-accent",
-    dot: "bg-slate-accent",
-    badge: "border-line bg-surface/95 text-ink-secondary",
+    iconBg: "bg-cat-slate-bg",
+    iconText: "text-cat-slate-fg",
+    dot: "bg-cat-slate-fg",
+    badge: "border-cat-slate-border bg-cat-slate-bg text-cat-slate-fg",
   },
   stone: {
-    iconBg: "bg-stone-100",
-    iconText: "text-stone-700",
-    dot: "bg-stone-600",
-    badge: "border-stone-200/90 bg-stone-100/95 text-stone-700",
+    iconBg: "bg-cat-stone-bg",
+    iconText: "text-cat-stone-fg",
+    dot: "bg-cat-stone-fg",
+    badge: "border-cat-stone-border bg-cat-stone-bg text-cat-stone-fg",
   },
   orange: {
-    iconBg: "bg-orange-50",
-    iconText: "text-orange-700",
-    dot: "bg-orange-600",
-    badge: "border-orange-200/80 bg-orange-50/95 text-orange-700",
+    iconBg: "bg-cat-orange-bg",
+    iconText: "text-cat-orange-fg",
+    dot: "bg-cat-orange-fg",
+    badge: "border-cat-orange-border bg-cat-orange-bg text-cat-orange-fg",
   },
   emerald: {
-    iconBg: "bg-emerald-50",
-    iconText: "text-emerald-700",
-    dot: "bg-emerald-600",
-    badge: "border-emerald-200/80 bg-emerald-50/95 text-emerald-700",
+    iconBg: "bg-cat-emerald-bg",
+    iconText: "text-cat-emerald-fg",
+    dot: "bg-cat-emerald-fg",
+    badge: "border-cat-emerald-border bg-cat-emerald-bg text-cat-emerald-fg",
   },
 };
 

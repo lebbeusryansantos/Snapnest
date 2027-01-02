@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { dispatchSnapnestNav, Sidebar } from "@/components/layout/Sidebar";
 import { SnapnestLogo } from "@/components/ui/SnapnestLogo";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -61,20 +62,26 @@ const TABLET_NAV_ITEMS: readonly TabletNavItem[] = [
 
 export function AppShell({ children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const isHome = pathname === "/";
 
+  useDialogFocusTrap({
+    isOpen: mobileMenuOpen,
+    containerRef: mobileDrawerRef,
+    onEscape: () => setMobileMenuOpen(false),
+    lockBodyScroll: true,
+  });
+
+  // Close the mobile modal drawer automatically if the viewport widens to md+.
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMobileMenuOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    if (!mobileMenuOpen || typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 768px)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
   }, [mobileMenuOpen]);
 
   return (
@@ -98,7 +105,7 @@ export function AppShell({ children }: AppShellProps) {
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-navigation-drawer"
           aria-label="Open navigation menu"
-          className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-control bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
           <span>Menu</span>
@@ -178,7 +185,7 @@ export function AppShell({ children }: AppShellProps) {
             <button
               type="button"
               onClick={() => dispatchSnapnestNav("export-zip")}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-control bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer whitespace-nowrap"
             >
               <Download
                 className="h-3.5 w-3.5 shrink-0 text-brand"
@@ -189,7 +196,7 @@ export function AppShell({ children }: AppShellProps) {
           ) : (
             <Link
               href="/#export-zip"
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors whitespace-nowrap"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-control bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors whitespace-nowrap"
             >
               <Download
                 className="h-3.5 w-3.5 shrink-0 text-brand"
@@ -215,7 +222,11 @@ export function AppShell({ children }: AppShellProps) {
             aria-hidden="true"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r border-line shadow-lg">
+          <div
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            className="relative z-10 w-72 max-w-[85vw] h-full border-r border-line shadow-lg overscroll-contain focus:outline-none"
+          >
             <Sidebar
               showCloseButton
               onCloseMobile={() => setMobileMenuOpen(false)}
@@ -232,7 +243,8 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main content */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:px-8 xl:px-10 lg:py-9"
+        tabIndex={-1}
+        className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:px-8 xl:px-10 lg:py-9 focus:outline-none"
       >
         <div id="overview-top" className="mx-auto w-full max-w-5xl">
           {children}

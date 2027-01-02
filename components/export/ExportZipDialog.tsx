@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
 import type { CategoryDefinition } from "@/lib/categories";
 import {
   buildScreenshotsZipBlob,
@@ -50,24 +51,20 @@ function ExportZipDialogInner({
   selectedIds,
   onClose,
 }: ExportDialogInnerProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [scope, setScope] = useState<ZipExportScope>(initialScope);
   const [isExporting, setIsExporting] = useState(false);
   const [progress, setProgress] = useState<ZipExportProgress | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isExporting) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isExporting, onClose]);
+  useDialogFocusTrap({
+    isOpen: true,
+    containerRef: dialogRef,
+    onEscape: onClose,
+    canEscape: !isExporting,
+    lockBodyScroll: true,
+  });
 
   const validCategoryIds = useMemo(
     () => new Set(categories.map((c) => c.id)),
@@ -221,7 +218,11 @@ function ExportZipDialogInner({
         onClick={isExporting ? undefined : onClose}
       />
 
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl focus:outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -250,14 +251,14 @@ function ExportZipDialogInner({
             disabled={isExporting}
             onClick={onClose}
             aria-label="Close export dialog"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
           {screenshots.length === 0 ? (
             <div className="rounded-xl border border-line bg-canvas px-4 py-6 text-center text-sm text-ink-secondary">
               Your library is empty. Save screenshots first to export them into
@@ -360,7 +361,7 @@ function ExportZipDialogInner({
                 className="h-1.5 w-full overflow-hidden rounded-full bg-surface"
               >
                 <div
-                  className="h-full rounded-full bg-brand transition-all duration-150"
+                  className="h-full rounded-full bg-brand transition-[width] duration-150"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -415,7 +416,7 @@ function ExportZipDialogInner({
               type="button"
               disabled={isExporting}
               onClick={onClose}
-              className="rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-50 transition-colors cursor-pointer"
+              className="rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               Close
             </button>

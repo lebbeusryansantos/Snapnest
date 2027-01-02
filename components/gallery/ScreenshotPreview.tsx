@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -12,6 +12,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
+import { isTopDialog } from "@/lib/a11y/focus-trap";
 import {
   ADD_OTHER_CATEGORY_VALUE,
   getCategoryLabel,
@@ -43,73 +45,26 @@ interface ScreenshotPreviewProps {
   ) => void;
 }
 
-interface ScreenshotPreviewModalProps
-  extends Omit<ScreenshotPreviewProps, "screenshot"> {
-  screenshot: ScreenshotRecord;
+interface PreviewImageCanvasProps {
+  screenshotId: string;
+  screenshotName: string;
 }
 
-function ScreenshotPreviewModal({
-  screenshot,
-  categories,
-  customCategories,
-  currentIndex,
-  totalInView,
-  isAiBusy,
-  onClose,
-  onPrev,
-  onNext,
-  onRequestDelete,
-  onManualCategoryChange,
-  onRequestAddCategory,
-  onReclassifySingle,
-}: ScreenshotPreviewModalProps) {
+function PreviewImageCanvas({
+  screenshotId,
+  screenshotName,
+}: PreviewImageCanvasProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [confirmOverrideOpen, setConfirmOverrideOpen] = useState(false);
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-
-      const target = event.target as HTMLElement | null;
-      const isFormControl =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "SELECT" ||
-          target.tagName === "TEXTAREA");
-      if (isFormControl) return;
-
-      if (event.key === "ArrowLeft" && onPrev) {
-        event.preventDefault();
-        onPrev();
-      } else if (event.key === "ArrowRight" && onNext) {
-        event.preventDefault();
-        onNext();
-      }
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose, onPrev, onNext]);
 
   useEffect(() => {
     let isCancelled = false;
     let createdObjectUrl: string | null = null;
-    const targetId = screenshot.id;
 
     async function loadOriginal() {
       try {
-        const record = await getOriginalImageBlob(targetId);
+        const record = await getOriginalImageBlob(screenshotId);
         if (isCancelled) return;
 
         if (!record || !record.blob || record.blob.size === 0) {
@@ -144,7 +99,116 @@ function ScreenshotPreviewModal({
         URL.revokeObjectURL(createdObjectUrl);
       }
     };
-  }, [screenshot.id]);
+  }, [screenshotId]);
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-col items-center gap-2.5 text-sm text-ink-secondary"
+      >
+        <div
+          aria-hidden="true"
+          className="h-7 w-7 animate-spin rounded-full border-2 border-line-strong border-t-brand"
+        />
+        <span>Loading full-resolution screenshot…</span>
+      </div>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <div
+        role="alert"
+        className="flex max-w-md items-start gap-2.5 rounded-xl border border-warn-border bg-warn-soft px-4 py-3 text-sm text-warn-ink"
+      >
+        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <p>{errorMessage}</p>
+      </div>
+    );
+  }
+
+  if (!imageUrl) {
+    return null;
+  }
+
+  return (
+    // Blob URLs generated on demand from IndexedDB cannot use next/image optimization.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={imageUrl}
+      alt={screenshotName}
+      onError={() =>
+        setErrorMessage(
+          "This image could not be decoded by the browser. The file may be corrupted."
+        )
+      }
+      className="max-h-[70vh] max-w-full rounded-lg border border-line bg-surface object-contain shadow-xs"
+    />
+  );
+}
+
+interface ScreenshotPreviewModalProps
+  extends Omit<ScreenshotPreviewProps, "screenshot"> {
+  screenshot: ScreenshotRecord;
+}
+
+function ScreenshotPreviewModal({
+  screenshot,
+  categories,
+  customCategories,
+  currentIndex,
+  totalInView,
+  isAiBusy,
+  onClose,
+  onPrev,
+  onNext,
+  onRequestDelete,
+  onManualCategoryChange,
+  onRequestAddCategory,
+  onReclassifySingle,
+}: ScreenshotPreviewModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [confirmOverrideId, setConfirmOverrideId] = useState<string | null>(
+    null
+  );
+  const confirmOverrideOpen = confirmOverrideId === screenshot.id;
+
+  useDialogFocusTrap({
+    isOpen: true,
+    containerRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+    onEscape: onClose,
+    lockBodyScroll: true,
+  });
+
+  useEffect(() => {
+    function handleArrowKeyDown(event: KeyboardEvent) {
+      // Only browse screenshots when this preview modal is the topmost open dialog.
+      if (!isTopDialog(dialogRef.current)) return;
+
+      const target = event.target as HTMLElement | null;
+      const isFormControl =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.tagName === "TEXTAREA");
+      if (isFormControl) return;
+
+      if (event.key === "ArrowLeft" && onPrev) {
+        event.preventDefault();
+        onPrev();
+      } else if (event.key === "ArrowRight" && onNext) {
+        event.preventDefault();
+        onNext();
+      }
+    }
+
+    window.addEventListener("keydown", handleArrowKeyDown);
+    return () => window.removeEventListener("keydown", handleArrowKeyDown);
+  }, [onPrev, onNext]);
 
   const categoryLabel = getCategoryLabel(
     screenshot.categoryId,
@@ -170,7 +234,7 @@ function ScreenshotPreviewModal({
 
   function handleReclassifyClick() {
     if (screenshot.manuallyReviewed) {
-      setConfirmOverrideOpen(true);
+      setConfirmOverrideId(screenshot.id);
       return;
     }
     onReclassifySingle(screenshot, { allowManualOverride: false });
@@ -191,8 +255,12 @@ function ScreenshotPreviewModal({
         onClick={onClose}
       />
 
-      {/* Modal panel */}
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+      {/* Modal panel (remains mounted while stepping prev/next so focus stays trapped) */}
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl focus:outline-none"
+      >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
@@ -220,7 +288,7 @@ function ScreenshotPreviewModal({
                   disabled={!onPrev}
                   onClick={onPrev ?? undefined}
                   aria-label="Previous screenshot"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -230,7 +298,7 @@ function ScreenshotPreviewModal({
                   disabled={!onNext}
                   onClick={onNext ?? undefined}
                   aria-label="Next screenshot"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -249,13 +317,13 @@ function ScreenshotPreviewModal({
                   onRequestAddCategory?.(screenshot.id);
                   return;
                 }
-                setConfirmOverrideOpen(false);
+                setConfirmOverrideId(null);
                 onManualCategoryChange(
                   screenshot.id,
                   value === "uncategorized" ? null : value
                 );
               }}
-              className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink cursor-pointer"
+              className="rounded-lg border border-control bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-control-hover cursor-pointer"
             >
               <option value="uncategorized">Uncategorized</option>
               <optgroup label="Built-in Categories">
@@ -284,7 +352,7 @@ function ScreenshotPreviewModal({
               id="preview-reclassify-button"
               disabled={isAiBusy}
               onClick={handleReclassifyClick}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               <span className="hidden sm:inline">Re-run AI</span>
@@ -294,18 +362,19 @@ function ScreenshotPreviewModal({
               type="button"
               id="preview-delete-button"
               onClick={() => onRequestDelete(screenshot)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-warn-soft hover:text-warn-ink hover:border-warn-border transition-colors cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Delete</span>
             </button>
 
             <button
+              ref={closeButtonRef}
               type="button"
               id="preview-close-button"
               onClick={onClose}
               aria-label="Close preview"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -325,7 +394,7 @@ function ScreenshotPreviewModal({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setConfirmOverrideOpen(false)}
+                onClick={() => setConfirmOverrideId(null)}
                 className="rounded-lg border border-warn-border bg-surface px-2.5 py-1 font-medium text-ink hover:bg-subtle cursor-pointer"
               >
                 Keep manual
@@ -334,7 +403,7 @@ function ScreenshotPreviewModal({
                 type="button"
                 id="confirm-ai-override-button"
                 onClick={() => {
-                  setConfirmOverrideOpen(false);
+                  setConfirmOverrideId(null);
                   onReclassifySingle(screenshot, {
                     allowManualOverride: true,
                   });
@@ -394,37 +463,12 @@ function ScreenshotPreviewModal({
           )}
 
         {/* Image viewport */}
-        <div className="flex-1 overflow-auto bg-canvas p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
-          {isLoading ? (
-            <div className="flex flex-col items-center gap-2.5 text-sm text-ink-secondary">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-line-strong border-t-brand" />
-              <span>Loading full-resolution screenshot…</span>
-            </div>
-          ) : errorMessage ? (
-            <div
-              role="alert"
-              className="flex max-w-md items-start gap-2.5 rounded-xl border border-warn-border bg-warn-soft px-4 py-3 text-sm text-warn-ink"
-            >
-              <AlertCircle
-                className="h-4 w-4 shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <p>{errorMessage}</p>
-            </div>
-          ) : imageUrl ? (
-            // Blob URLs generated on demand from IndexedDB cannot use next/image optimization.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imageUrl}
-              alt={screenshot.name}
-              onError={() =>
-                setErrorMessage(
-                  "This image could not be decoded by the browser. The file may be corrupted."
-                )
-              }
-              className="max-h-[70vh] max-w-full rounded-lg border border-line bg-surface object-contain shadow-xs"
-            />
-          ) : null}
+        <div className="flex-1 overflow-auto overscroll-contain bg-canvas p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
+          <PreviewImageCanvas
+            key={screenshot.id}
+            screenshotId={screenshot.id}
+            screenshotName={screenshot.name}
+          />
         </div>
 
         {/* Footer metadata */}
@@ -482,7 +526,6 @@ export function ScreenshotPreview({
 
   return (
     <ScreenshotPreviewModal
-      key={screenshot.id}
       screenshot={screenshot}
       categories={categories}
       customCategories={customCategories}

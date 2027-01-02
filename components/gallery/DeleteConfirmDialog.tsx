@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useRef } from "react";
 import { AlertCircle, Trash2 } from "lucide-react";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
 import type { ScreenshotRecord } from "@/types/screenshot";
 
 export type DeleteTarget =
@@ -23,18 +24,17 @@ export function DeleteConfirmDialog({
   onCancel,
   onConfirm,
 }: DeleteConfirmDialogProps) {
-  useEffect(() => {
-    if (!target || isDeleting) return;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onCancel();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [target, isDeleting, onCancel]);
+  useDialogFocusTrap({
+    isOpen: target !== null,
+    containerRef: dialogRef,
+    initialFocusRef: cancelButtonRef,
+    onEscape: onCancel,
+    canEscape: !isDeleting,
+    lockBodyScroll: true,
+  });
 
   if (!target) {
     return null;
@@ -58,7 +58,11 @@ export function DeleteConfirmDialog({
         onClick={isDeleting ? undefined : onCancel}
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-xl focus:outline-none"
+      >
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
@@ -132,11 +136,12 @@ export function DeleteConfirmDialog({
 
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
+            ref={cancelButtonRef}
             type="button"
             id="delete-cancel-button"
             disabled={isDeleting}
             onClick={onCancel}
-            className="min-h-[40px] rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-50 transition-colors cursor-pointer"
+            className="min-h-[40px] rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
           >
             Cancel
           </button>

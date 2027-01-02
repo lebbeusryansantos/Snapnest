@@ -115,7 +115,7 @@ export default function AboutPage() {
             <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(28,32,38,0.03)] space-y-2.5">
               <span
                 aria-hidden="true"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-cat-indigo-bg text-cat-indigo-fg"
               >
                 <Cpu className="h-4 w-4" />
               </span>
@@ -153,7 +153,7 @@ export default function AboutPage() {
             <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(28,32,38,0.03)] space-y-2.5">
               <span
                 aria-hidden="true"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-cat-amber-bg text-cat-amber-fg"
               >
                 <FolderArchive className="h-4 w-4" />
               </span>

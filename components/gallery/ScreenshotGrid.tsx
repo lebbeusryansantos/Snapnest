@@ -319,7 +319,7 @@ export function ScreenshotGrid({
               resetPagination();
               onResetFilters();
             }}
-            className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-xl border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            className="mt-4 inline-flex min-h-[38px] items-center justify-center rounded-xl border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
           >
             Show all screenshots ({totalCount})
           </button>
@@ -366,7 +366,7 @@ export function ScreenshotGrid({
                 type="button"
                 id="load-more-screenshots-button"
                 onClick={() => setVisibleCount((prev) => prev + pageSize)}
-                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
               >
                 Show more ({Math.min(pageSize, remainingCount)} of{" "}
                 {remainingCount} remaining)

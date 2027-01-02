@@ -113,7 +113,7 @@ export function SelectedFileList({
             className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface"
           >
             <div
-              className="h-full rounded-full bg-brand transition-all duration-150"
+              className="h-full rounded-full bg-brand transition-[width] duration-150"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -314,7 +314,7 @@ export function SelectedFileList({
                 id="clear-selection-button"
                 disabled={isSaving}
                 onClick={onClearAll}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear selection</span>

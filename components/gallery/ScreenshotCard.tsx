@@ -223,7 +223,7 @@ function ScreenshotCardInner({
         aria-label={`Change category for ${screenshot.name}`}
         className={`${
           compactHeight ? "min-h-[34px] py-1" : "min-h-[38px] py-1.5"
-        } w-full rounded-lg border border-line bg-canvas px-2 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer`}
+        } w-full rounded-lg border border-control bg-canvas px-2 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer`}
       >
         <option value="uncategorized">Uncategorized</option>
         <optgroup label="Built-in Categories">
@@ -271,7 +271,7 @@ function ScreenshotCardInner({
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               isSelected
                 ? "border-brand bg-brand text-white"
-                : "border-line-strong bg-canvas text-transparent hover:border-brand"
+                : "border-control bg-canvas text-transparent hover:border-brand"
             }`}
           >
             <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
@@ -410,7 +410,7 @@ function ScreenshotCardInner({
                 loading="lazy"
                 decoding="async"
                 onError={() => setThumbnailState("fallback")}
-                className="h-full w-full object-contain p-1 transition-transform duration-200 group-hover:scale-[1.03]"
+                className="h-full w-full object-contain p-1 motion-safe-transform transition-transform duration-200 group-hover:scale-[1.03]"
               />
             ) : thumbnailState === "fallback" ? (
               <div className="flex h-full w-full items-center justify-center text-ink-muted">
@@ -437,8 +437,8 @@ function ScreenshotCardInner({
               isSelected
                 ? "border-brand bg-brand text-white shadow-xs"
                 : selectionMode
-                  ? "border-line-strong bg-surface/95 text-transparent hover:border-brand"
-                  : "border-line-strong bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+                  ? "border-control bg-surface/95 text-transparent hover:border-brand"
+                  : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
             }`}
           >
             <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
@@ -517,7 +517,7 @@ function ScreenshotCardInner({
               loading="lazy"
               decoding="async"
               onError={() => setThumbnailState("fallback")}
-              className="h-full w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-[1.02]"
+              className="h-full w-full object-contain p-1.5 motion-safe-transform transition-transform duration-200 group-hover:scale-[1.02]"
             />
           ) : thumbnailState === "fallback" ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-4 text-center text-ink-muted">
@@ -553,8 +553,8 @@ function ScreenshotCardInner({
             isSelected
               ? "border-brand bg-brand text-white shadow-xs"
               : selectionMode
-                ? "border-line-strong bg-surface/95 text-transparent hover:border-brand"
-                : "border-line-strong bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+                ? "border-control bg-surface/95 text-transparent hover:border-brand"
+                : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
           }`}
         >
           <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
@@ -619,7 +619,7 @@ function ScreenshotCardInner({
               type="button"
               onClick={() => onPreview(screenshot)}
               aria-label={`Open full preview of ${screenshot.name}`}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               <span>Preview</span>

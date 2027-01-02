@@ -18,6 +18,8 @@
     "../types/screenshot.ts",
     "../types/upload.ts",
     "../lib/categories.ts",
+    "../lib/design-tokens.ts",
+    "../lib/a11y/focus-trap.ts",
     "../lib/file-validation.ts",
     "../lib/gallery-filter.ts",
     "../lib/storage/db.ts",

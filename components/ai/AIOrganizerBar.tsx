@@ -233,7 +233,7 @@ export function AIOrganizerBar({
                   type="button"
                   id="retry-failed-ai-button"
                   onClick={onRetryFailedClick}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Retry Failed ({failedCount})</span>
@@ -249,7 +249,7 @@ export function AIOrganizerBar({
                       outdatedAiCount > 0 ? "outdated" : "all-ai"
                     )
                   }
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
                 >
                   <RefreshCw
                     className="h-3.5 w-3.5 text-brand"
@@ -388,7 +388,7 @@ export function AIOrganizerBar({
             className="h-1.5 w-full overflow-hidden rounded-full bg-surface"
           >
             <div
-              className="h-full rounded-full bg-brand transition-all duration-150"
+              className="h-full rounded-full bg-brand transition-[width] duration-150"
               style={{
                 width: `${modelStatus.progress ?? 15}%`,
               }}
@@ -433,7 +433,7 @@ export function AIOrganizerBar({
             className="h-1.5 w-full overflow-hidden rounded-full bg-surface"
           >
             <div
-              className="h-full rounded-full bg-brand transition-all duration-150"
+              className="h-full rounded-full bg-brand transition-[width] duration-150"
               style={{ width: `${batchPercent}%` }}
             />
           </div>

@@ -121,7 +121,7 @@ export function GalleryToolbar({
               }
             }}
             placeholder="Search filename, category, format…"
-            className="min-h-[40px] w-full rounded-xl border border-line bg-surface py-2 pl-9 pr-9 text-sm text-ink placeholder:text-ink-muted hover:border-line-strong focus:border-brand transition-colors"
+            className="min-h-[40px] w-full rounded-xl border border-control bg-surface py-2 pl-9 pr-9 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
           />
           {query.searchQuery && (
             <button
@@ -153,7 +153,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSourceChange(event.target.value as GallerySourceFilter)
               }
-              className="min-h-[40px] rounded-xl border border-line bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[40px] rounded-xl border border-control bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(
                 Object.keys(SOURCE_FILTER_LABELS) as GallerySourceFilter[]
@@ -180,7 +180,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSortChange(event.target.value as GallerySortOption)
               }
-              className="min-h-[40px] rounded-xl border border-line bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-line-strong focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[40px] rounded-xl border border-control bg-surface py-2 pl-8 pr-3 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(Object.keys(SORT_OPTION_LABELS) as GallerySortOption[]).map(
                 (key) => (
@@ -197,7 +197,7 @@ export function GalleryToolbar({
             id="gallery-density-control"
             role="group"
             aria-label="Gallery card size"
-            className="inline-flex items-center rounded-xl border border-line bg-surface p-0.5"
+            className="inline-flex items-center rounded-xl border border-control bg-surface p-0.5"
           >
             {DENSITY_OPTIONS.map((opt) => {
               const Icon = opt.icon;
@@ -258,7 +258,7 @@ export function GalleryToolbar({
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
               selectionMode
                 ? "border-brand bg-brand-soft text-brand"
-                : "border-line bg-surface text-ink hover:bg-subtle"
+                : "border-control bg-surface text-ink hover:bg-subtle hover:border-control-hover"
             }`}
           >
             <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -270,7 +270,7 @@ export function GalleryToolbar({
             type="button"
             id="gallery-export-zip-button"
             onClick={onOpenExport}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-control bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             <span>Export ZIP</span>
@@ -291,7 +291,7 @@ export function GalleryToolbar({
             onChange={(event) =>
               onCategoryChange(event.target.value as GalleryCategoryFilter)
             }
-            className="min-h-[34px] rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+            className="min-h-[34px] rounded-full border border-control bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
           >
             <option value="all">All categories ({totalCount})</option>
             <option value="uncategorized">
@@ -400,7 +400,7 @@ export function GalleryToolbar({
               type="button"
               id="gallery-reset-filters-button"
               onClick={onResetFilters}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>Reset</span>

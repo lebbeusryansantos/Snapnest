@@ -28,7 +28,7 @@ export function Header({
           type="button"
           id="header-export-zip-button"
           onClick={onExportClick}
-          className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink shadow-[0_1px_2px_rgba(28,32,38,0.03)] hover:bg-subtle transition-colors cursor-pointer"
+          className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-control bg-surface px-4 py-2.5 text-sm font-medium text-ink shadow-[0_1px_2px_rgba(28,32,38,0.03)] hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
         >
           <Download className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
           <span>Export ZIP{totalCount > 0 ? ` (${totalCount})` : ""}</span>

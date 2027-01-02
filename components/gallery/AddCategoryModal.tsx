@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { AlertCircle, Plus, Tag, Trash2, X } from "lucide-react";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
 import {
   CUSTOM_CATEGORY_MAX_LENGTH,
   SCREENSHOT_CATEGORIES,
@@ -34,6 +35,8 @@ export function AddCategoryModal({
   onCreateCategory,
   onDeleteCategory,
 }: AddCategoryModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -41,16 +44,14 @@ export function AddCategoryModal({
   const [reassignTarget, setReassignTarget] = useState<string>("uncategorized");
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isSubmitting && !isDeleting) {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, isDeleting, onClose]);
+  useDialogFocusTrap({
+    isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: inputRef,
+    onEscape: onClose,
+    canEscape: !isSubmitting && !isDeleting,
+    lockBodyScroll: true,
+  });
 
   if (!isOpen) return null;
 
@@ -125,7 +126,11 @@ export function AddCategoryModal({
         onClick={isSubmitting || isDeleting ? undefined : onClose}
       />
 
-      <div className="relative z-10 flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl focus:outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -153,14 +158,14 @@ export function AddCategoryModal({
             disabled={isSubmitting || isDeleting}
             onClick={onClose}
             aria-label="Close custom category dialog"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5">
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
             <div>
               <label
@@ -170,9 +175,9 @@ export function AddCategoryModal({
                 Category name
               </label>
               <input
+                ref={inputRef}
                 id="custom-category-name-input"
                 type="text"
-                autoFocus
                 maxLength={CUSTOM_CATEGORY_MAX_LENGTH}
                 value={name}
                 onChange={(event) => {
@@ -180,7 +185,7 @@ export function AddCategoryModal({
                   setErrorMessage(null);
                 }}
                 placeholder="e.g., Recipes, Design Inspo, Finance, Thesis"
-                className="min-h-[40px] w-full rounded-xl border border-line-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand transition-colors"
+                className="min-h-[40px] w-full rounded-xl border border-control bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
               />
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                 <span>
@@ -215,7 +220,7 @@ export function AddCategoryModal({
                 type="button"
                 disabled={isSubmitting || isDeleting}
                 onClick={onClose}
-                className="min-h-[38px] rounded-xl border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50 cursor-pointer"
+                className="min-h-[38px] rounded-xl border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>
