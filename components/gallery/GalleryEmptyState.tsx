@@ -34,7 +34,7 @@ export function GalleryEmptyState({
           type="button"
           id="empty-state-upload-button"
           onClick={onUploadClick}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
         >
           <Upload className="h-4 w-4 text-brand" aria-hidden="true" />
           <span>Select Screenshots</span>

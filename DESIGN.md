@@ -1,6 +1,6 @@
 # Snapnest Design System (`DESIGN.md`)
 
-This document captures Snapnest's implemented visual language, semantic tokens, and accessibility foundation as of **Phase 07A**. It reflects only tokens, components, and behaviors currently implemented in the codebase (`app/globals.css`, `lib/design-tokens.ts`, `components/ui/CategoryIcon.tsx`, `lib/a11y/focus-trap.ts`, and `hooks/useDialogFocusTrap.ts`).
+This document captures Snapnest's implemented visual language, semantic tokens, gallery-first layout conventions, and accessibility foundation across **Phase 07A–07C**. It reflects only tokens, components, and behaviors currently implemented in the codebase (`app/globals.css`, `lib/design-tokens.ts`, `components/ui/CategoryIcon.tsx`, `lib/a11y/focus-trap.ts`, `hooks/useDialogFocusTrap.ts`, and dashboard/gallery components).
 
 ---
 
@@ -96,11 +96,14 @@ Every foreground (`fg`) color passes **>= 6.0:1** against both its tinted badge 
   - Section `h2`: `14px–16px` (`text-sm` / `text-base`), `font-semibold`.
   - Card titles / `h3`: `13px–15px`, `font-medium` or `font-semibold`, truncated cleanly with `min-w-0` on flex parents.
   - Metadata / labels: `11px–12px` (`text-[11px]` / `text-xs`), always rendered at WCAG AA contrast (`text-ink-secondary` or `text-ink-muted`).
-- **Spacing & containers:** Centered main workspace (`max-w-5xl`), section rhythm `space-y-8`, card internal padding `p-3` to `p-5`.
+- **Spacing & containers:** Centered main workspace (`max-w-6xl`), compact gallery-first section rhythm (`space-y-3`), single-row scrollable category and upload-session rails (`.rail-scroll`), and card internal padding `p-2.5` to `p-4`.
 - **Corner radii:**
-  - Compact controls / inputs / small cards: `rounded-lg` (`8px`) or `rounded-xl` (`12px`).
-  - Dialogs & major containers: `rounded-2xl` (`16px`).
-  - Status/category badges and filter pills: `rounded-full`.
+  - Interactive buttons, inputs, selects, and compact controls: `rounded-lg` (`8px`).
+  - Cards, panels, and utility strips: `rounded-xl` (`12px`).
+  - Modal dialogs: `rounded-2xl` (`16px`).
+  - Filter pills and status badges: `rounded-full`.
+- **Touch targets:** Primary actions, toolbar inputs/selects, bulk actions, and modal close/navigation buttons use `min-h-[38px]`–`min-h-[40px]` (`h-10 w-10` on modal icon actions), while compact utility chips and dismiss buttons use `min-h-[32px]`–`min-h-[36px]`.
+- **Browser surface details:** Authored `::selection` tint (`--accent-primary-soft`), thin scrollbars, `text-wrap: balance` on `h1`/`h2`, and `tabular-nums` for counts, file sizes, and dimensions.
 
 ---
 

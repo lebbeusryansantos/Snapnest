@@ -141,7 +141,7 @@ export function DeleteConfirmDialog({
             id="delete-cancel-button"
             disabled={isDeleting}
             onClick={onCancel}
-            className="min-h-[40px] rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
+            className="min-h-[40px] rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -151,7 +151,7 @@ export function DeleteConfirmDialog({
             id="delete-confirm-button"
             disabled={isDeleting}
             onClick={onConfirm}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-warn-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-warn-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>

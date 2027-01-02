@@ -214,7 +214,7 @@ export function SelectedFileList({
             type="button"
             onClick={onDismissSummary}
             aria-label="Dismiss save summary"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-80 hover:bg-black/5 transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md opacity-80 hover:bg-black/5 transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -248,7 +248,7 @@ export function SelectedFileList({
             type="button"
             onClick={onDismissAlerts}
             aria-label="Dismiss validation message"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-warn-ink/80 hover:bg-warn-border/40 transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-warn-ink/80 hover:bg-warn-border/40 transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -274,7 +274,7 @@ export function SelectedFileList({
             type="button"
             onClick={onDismissAlerts}
             aria-label="Dismiss duplicate notice"
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-muted hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-black/5 hover:text-ink transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -307,7 +307,7 @@ export function SelectedFileList({
                 id="clear-selection-button"
                 disabled={isSaving}
                 onClick={onClearAll}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-control px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear selection</span>
@@ -318,7 +318,7 @@ export function SelectedFileList({
                 id="save-screenshots-button"
                 disabled={isSaving}
                 onClick={onSaveFiles}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {isSaving ? (
                   <Loader2

@@ -158,7 +158,7 @@ export function AddCategoryModal({
             disabled={isSubmitting || isDeleting}
             onClick={onClose}
             aria-label="Close custom category dialog"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -180,14 +180,28 @@ export function AddCategoryModal({
                 type="text"
                 maxLength={CUSTOM_CATEGORY_MAX_LENGTH}
                 value={name}
+                aria-invalid={
+                  Boolean(errorMessage) ||
+                  (liveValidation !== null && !liveValidation.valid)
+                }
+                aria-describedby={
+                  errorMessage
+                    ? "custom-category-error"
+                    : liveValidation && !liveValidation.valid
+                      ? "custom-category-validation"
+                      : "custom-category-hint"
+                }
                 onChange={(event) => {
                   setName(event.target.value);
                   setErrorMessage(null);
                 }}
                 placeholder="e.g., Recipes, Design Inspo, Finance, Thesis"
-                className="min-h-[40px] w-full rounded-xl border border-control bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
+                className="min-h-[40px] w-full rounded-lg border border-control bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
               />
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+              <div
+                id="custom-category-hint"
+                className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-ink-muted"
+              >
                 <span>
                   {contextLabel ??
                     "Custom categories are user-controlled and never created automatically by AI."}
@@ -199,11 +213,18 @@ export function AddCategoryModal({
             </div>
 
             {liveValidation && !liveValidation.valid && !errorMessage && (
-              <p className="text-xs text-warn-ink">{liveValidation.error}</p>
+              <p
+                id="custom-category-validation"
+                role="alert"
+                className="text-xs text-warn-ink"
+              >
+                {liveValidation.error}
+              </p>
             )}
 
             {errorMessage && (
               <div
+                id="custom-category-error"
                 role="alert"
                 className="flex items-start gap-2 rounded-xl border border-warn-border bg-warn-soft px-3.5 py-2.5 text-xs text-warn-ink"
               >
@@ -220,7 +241,7 @@ export function AddCategoryModal({
                 type="button"
                 disabled={isSubmitting || isDeleting}
                 onClick={onClose}
-                className="min-h-[38px] rounded-xl border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 cursor-pointer"
+                className="min-h-[40px] rounded-lg border border-control bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -232,7 +253,7 @@ export function AddCategoryModal({
                   !name.trim() ||
                   (liveValidation !== null && !liveValidation.valid)
                 }
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-brand px-4 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-brand px-4 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>

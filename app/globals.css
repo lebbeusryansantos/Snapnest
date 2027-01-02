@@ -146,6 +146,8 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
 }
 
 body {
@@ -156,9 +158,29 @@ body {
   overflow-x: clip;
 }
 
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+::selection {
+  background-color: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+
 *:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+}
+
+/* Clean horizontal scroll rails for compact category & session strips */
+.rail-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.rail-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 /*

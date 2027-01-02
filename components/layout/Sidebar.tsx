@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -68,11 +68,24 @@ const INFO_NAV_ITEMS = [
   },
 ] as const;
 
+export type WorkspaceNavTarget =
+  | "overview"
+  | "all-screenshots"
+  | "categories"
+  | "uncategorized";
+
 export function dispatchSnapnestNav(target: string): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent("snapnest:navigate", { detail: { target } })
   );
+}
+
+export function resolveNavTargetFromHash(hash: string): WorkspaceNavTarget {
+  if (hash === "#screenshot-gallery") return "all-screenshots";
+  if (hash === "#collections-section") return "categories";
+  if (hash === "#uncategorized") return "uncategorized";
+  return "overview";
 }
 
 interface SidebarProps {
@@ -86,8 +99,38 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const [activeHomeSection, setActiveHomeSection] =
+    useState<WorkspaceNavTarget>("overview");
 
-  const itemHeightClass = showCloseButton ? "min-h-[40px]" : "min-h-[36px]";
+  useEffect(() => {
+    if (!isHome || typeof window === "undefined") return;
+
+    function handleNavEvent(event: Event) {
+      const target = (event as CustomEvent<{ target?: string }>).detail?.target;
+      if (
+        target === "overview" ||
+        target === "all-screenshots" ||
+        target === "categories" ||
+        target === "uncategorized"
+      ) {
+        setActiveHomeSection(target);
+      }
+    }
+
+    function handleHashChange() {
+      setActiveHomeSection(resolveNavTargetFromHash(window.location.hash));
+    }
+
+    handleHashChange();
+    window.addEventListener("snapnest:navigate", handleNavEvent);
+    window.addEventListener("hashchange", handleHashChange);
+    return () => {
+      window.removeEventListener("snapnest:navigate", handleNavEvent);
+      window.removeEventListener("hashchange", handleHashChange);
+    };
+  }, [isHome]);
+
+  const itemHeightClass = showCloseButton ? "min-h-[42px]" : "min-h-[36px]";
 
   return (
     <div className="flex h-full flex-col bg-surface">
@@ -105,7 +148,7 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -124,7 +167,7 @@ export function Sidebar({
           <ul className="space-y-0.5">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = isHome && item.id === "overview";
+              const isActive = isHome && activeHomeSection === item.id;
               const itemClasses = isActive
                 ? `flex ${itemHeightClass} items-center gap-2.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[13px] font-medium text-brand transition-colors`
                 : `flex ${itemHeightClass} items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors`;

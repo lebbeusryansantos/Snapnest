@@ -174,7 +174,7 @@ export function AIOrganizerBar({
     <section
       id="ai-organizer-panel"
       aria-labelledby="ai-organizer-heading"
-      className="rounded-xl border border-line bg-subtle/75 px-3.5 py-2.5 space-y-2.5"
+      className="rounded-xl border border-line bg-subtle/75 px-3.5 py-2 space-y-2.5"
     >
       {/* Compact primary utility bar */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
@@ -212,7 +212,7 @@ export function AIOrganizerBar({
               id="cancel-ai-button"
               disabled={batchProgress?.cancelling}
               onClick={onCancelClick}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-warn-border bg-warn-soft px-3 py-1 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-warn-border bg-warn-soft px-3 py-1 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
             >
               <Square className="h-3 w-3" aria-hidden="true" />
               <span>
@@ -226,7 +226,7 @@ export function AIOrganizerBar({
                   type="button"
                   id="retry-failed-ai-button"
                   onClick={onRetryFailedClick}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>Retry ({failedCount})</span>
@@ -242,7 +242,7 @@ export function AIOrganizerBar({
                       outdatedAiCount > 0 ? "outdated" : "all-ai"
                     )
                   }
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
                 >
                   <RefreshCw
                     className="h-3 w-3 text-brand"
@@ -266,7 +266,7 @@ export function AIOrganizerBar({
                   setConfirmReclassifyMode(null);
                   onOrganizeClick();
                 }}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.06)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1 text-xs font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.06)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -283,7 +283,7 @@ export function AIOrganizerBar({
             aria-expanded={detailsOpen}
             aria-controls="ai-secondary-details"
             onClick={() => setDetailsOpen((prev) => !prev)}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
           >
             <span>Options</span>
             {detailsOpen ? (
@@ -481,7 +481,7 @@ export function AIOrganizerBar({
             type="button"
             onClick={onDismissError}
             aria-label="Dismiss AI error"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-warn-border/40 cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-warn-border/40 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -537,7 +537,7 @@ export function AIOrganizerBar({
             type="button"
             onClick={onDismissSummary}
             aria-label="Dismiss classification summary"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

@@ -25,8 +25,9 @@ export function UploadSessionsBar({
   return (
     <div
       id="upload-sessions-bar"
+      role="group"
       aria-label="Filter by upload session"
-      className="flex flex-wrap items-center gap-1.5 text-xs"
+      className="flex items-center gap-1.5 overflow-x-auto rail-scroll py-0.5 text-xs"
     >
       <span className="inline-flex items-center gap-1 pr-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted shrink-0">
         <Clock className="h-3 w-3 text-brand" aria-hidden="true" />
@@ -37,10 +38,10 @@ export function UploadSessionsBar({
         type="button"
         onClick={() => onSelectSession("all")}
         aria-pressed={activeSessionId === "all"}
-        className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer ${
+        className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
           activeSessionId === "all"
-            ? "border-brand-border bg-brand-soft text-brand"
-            : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+            ? "border-brand bg-brand-soft text-brand"
+            : "border-control/70 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control"
         }`}
       >
         <span>All</span>
@@ -61,10 +62,10 @@ export function UploadSessionsBar({
             type="button"
             onClick={() => onSelectSession(isActive ? "all" : session.id)}
             aria-pressed={isActive}
-            className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
               isActive
-                ? "border-brand-border bg-brand-soft text-brand"
-                : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                ? "border-brand bg-brand-soft text-brand"
+                : "border-control/70 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control"
             }`}
           >
             <span>{label}</span>

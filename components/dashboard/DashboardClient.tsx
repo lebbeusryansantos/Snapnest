@@ -370,15 +370,24 @@ export function DashboardClient() {
     return items;
   }, [allCategories, countsByCategory, uncategorizedCount]);
 
-  // Compact rail shows populated categories, custom categories, and active filter.
+  // Compact rail shows active filter, populated categories (largest first), and custom categories.
   const railCategories = useMemo(
     () =>
-      allCategories.filter(
-        (category) =>
-          (countsByCategory[category.id] ?? 0) > 0 ||
-          category.isCustom ||
-          galleryQuery.categoryFilter === category.id
-      ),
+      allCategories
+        .filter(
+          (category) =>
+            (countsByCategory[category.id] ?? 0) > 0 ||
+            category.isCustom ||
+            galleryQuery.categoryFilter === category.id
+        )
+        .sort((a, b) => {
+          if (galleryQuery.categoryFilter === a.id) return -1;
+          if (galleryQuery.categoryFilter === b.id) return 1;
+          const countDiff =
+            (countsByCategory[b.id] ?? 0) - (countsByCategory[a.id] ?? 0);
+          if (countDiff !== 0) return countDiff;
+          return a.name.localeCompare(b.name);
+        }),
     [allCategories, countsByCategory, galleryQuery.categoryFilter]
   );
 
@@ -736,7 +745,7 @@ export function DashboardClient() {
   }, [addCategoryIntent, screenshots, validSelectedIds.size]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Compact gallery-first header with inline stats strip */}
       <Header
         totalCount={totalCount}
@@ -791,7 +800,7 @@ export function DashboardClient() {
       )}
 
       {/* Compact AI organizer + compact upload strip */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <AIOrganizerBar
           modelStatus={modelStatus}
           isClassifying={isClassifying}
@@ -858,20 +867,16 @@ export function DashboardClient() {
           Screenshot Library
         </h2>
 
-        {/* Compact Collections / Category navigation rail */}
+        {/* Compact single-row Collections / Category navigation rail */}
         <section
           ref={collectionsSectionRef}
           id="collections-section"
           aria-label="Browse by category"
-          className="scroll-mt-20 space-y-2.5"
+          className="scroll-mt-20 space-y-2"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Scannable category filter pills + jump select + expand/add controls */}
-            <div
-              role="tablist"
-              aria-label="Filter screenshots by category"
-              className="contents"
-            >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            {/* Scrollable quick-filter rail: stays 1 compact row even when all 13+ categories have items */}
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto rail-scroll py-0.5">
               <label htmlFor="gallery-category-select" className="sr-only">
                 Jump to any category
               </label>
@@ -883,7 +888,7 @@ export function DashboardClient() {
                     event.target.value as GalleryCategoryFilter
                   )
                 }
-                className="min-h-[32px] rounded-full border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+                className="min-h-[36px] shrink-0 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
               >
                 <option value="all">All categories ({totalCount})</option>
                 <option value="uncategorized">
@@ -907,114 +912,123 @@ export function DashboardClient() {
                 )}
               </select>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={galleryQuery.categoryFilter === "all"}
-                onClick={() => handleCategoryChange("all")}
-                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  galleryQuery.categoryFilter === "all"
-                    ? "border-brand-border bg-brand-soft text-brand"
-                    : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-                }`}
+              <div
+                role="group"
+                aria-label="Quick category filters"
+                className="flex items-center gap-1.5 shrink-0"
               >
-                <span>All</span>
-                <span className="font-mono text-[11px] tabular-nums opacity-85">
-                  {totalCount}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={galleryQuery.categoryFilter === "all"}
+                  onClick={() => handleCategoryChange("all")}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    galleryQuery.categoryFilter === "all"
+                      ? "border-brand bg-brand-soft text-brand"
+                      : "border-control/70 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control"
+                  }`}
+                >
+                  <span>All</span>
+                  <span className="font-mono text-[11px] tabular-nums opacity-85">
+                    {totalCount}
+                  </span>
+                </button>
 
-              {railCategories.map((category) => {
-                const isActive = galleryQuery.categoryFilter === category.id;
-                const count = countsByCategory[category.id] ?? 0;
-                const accent = CATEGORY_ACCENT_STYLES[category.accent];
-                return (
-                  <button
-                    key={category.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleSelectCollectionCard(category.id)}
-                    className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      isActive
-                        ? "border-brand bg-brand-soft text-brand"
-                        : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-                    }`}
-                  >
-                    <span
-                      className={`inline-flex items-center ${accent.iconText}`}
-                      aria-hidden="true"
+                <button
+                  type="button"
+                  aria-pressed={galleryQuery.categoryFilter === "uncategorized"}
+                  onClick={() => handleSelectCollectionCard("uncategorized")}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    galleryQuery.categoryFilter === "uncategorized"
+                      ? "border-brand bg-brand-soft text-brand"
+                      : "border-control/70 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control"
+                  }`}
+                >
+                  <span>Uncategorized</span>
+                  <span className="font-mono text-[11px] tabular-nums opacity-85">
+                    {uncategorizedCount}
+                  </span>
+                </button>
+
+                {railCategories.map((category) => {
+                  const isActive = galleryQuery.categoryFilter === category.id;
+                  const count = countsByCategory[category.id] ?? 0;
+                  const accent = CATEGORY_ACCENT_STYLES[category.accent];
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => handleSelectCollectionCard(category.id)}
+                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        isActive
+                          ? "border-brand bg-brand-soft text-brand"
+                          : "border-control/70 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control"
+                      }`}
                     >
-                      <CategoryIcon
-                        iconName={category.iconName}
-                        className="h-3.5 w-3.5"
-                      />
-                    </span>
-                    <span>{category.name}</span>
-                    <span className="font-mono text-[11px] tabular-nums opacity-85">
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={galleryQuery.categoryFilter === "uncategorized"}
-                onClick={() => handleSelectCollectionCard("uncategorized")}
-                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  galleryQuery.categoryFilter === "uncategorized"
-                    ? "border-brand bg-brand-soft text-brand"
-                    : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-                }`}
-              >
-                <span>Uncategorized</span>
-                <span className="font-mono text-[11px] tabular-nums opacity-85">
-                  {uncategorizedCount}
-                </span>
-              </button>
+                      <span
+                        className={`inline-flex items-center ${accent.iconText}`}
+                        aria-hidden="true"
+                      >
+                        <CategoryIcon
+                          iconName={category.iconName}
+                          className="h-3.5 w-3.5"
+                        />
+                      </span>
+                      <span>{category.name}</span>
+                      <span className="font-mono text-[11px] tabular-nums opacity-85">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Inline expand all categories + Custom categories manager */}
-            <button
-              type="button"
-              id="collections-add-category-button"
-              onClick={() => setAddCategoryIntent({ kind: "standalone" })}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-dashed border-control bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-brand transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-              <span>
-                {customCategories.length > 0
-                  ? `Custom (${customCategories.length})`
-                  : "Add category"}
-              </span>
-            </button>
+            {/* Pinned Add custom category + Expand all categories grid toggle */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                id="collections-add-category-button"
+                onClick={() => setAddCategoryIntent({ kind: "standalone" })}
+                className="inline-flex min-h-[36px] flex-1 sm:flex-none items-center justify-center gap-1 rounded-lg border border-dashed border-control bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-brand transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                <span>
+                  {customCategories.length > 0
+                    ? `Custom (${customCategories.length})`
+                    : "Add category"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              id="toggle-all-collections-button"
-              aria-expanded={showAllCollections}
-              onClick={() => setShowAllCollections((prev) => !prev)}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
-            >
-              {showAllCollections ? (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Hide grid</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>All {allCollectionCards.length}</span>
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                id="toggle-all-collections-button"
+                aria-expanded={showAllCollections}
+                aria-controls="collections-directory-grid"
+                onClick={() => setShowAllCollections((prev) => !prev)}
+                className="inline-flex min-h-[36px] flex-1 sm:flex-none items-center justify-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {showAllCollections ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Hide grid</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>All {allCollectionCards.length}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Expandable full categories directory grid */}
           {showAllCollections && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 pt-1">
+            <div
+              id="collections-directory-grid"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 pt-1"
+            >
               {allCollectionCards.map((category) => (
                 <CategoryCard
                   key={category.id}

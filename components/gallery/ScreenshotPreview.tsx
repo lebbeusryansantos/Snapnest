@@ -262,8 +262,8 @@ function ScreenshotPreviewModal({
         className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl focus:outline-none"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
-          <div className="min-w-0">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-line px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
             <h2
               id="preview-modal-title"
               className="truncate text-sm sm:text-base font-semibold text-ink"
@@ -271,7 +271,7 @@ function ScreenshotPreviewModal({
             >
               {screenshot.name}
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
+            <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
               {categoryLabel} · {sourceDescription}
               {totalInView > 1 && currentIndex >= 0
                 ? ` · ${currentIndex + 1} of ${totalInView}`
@@ -279,16 +279,16 @@ function ScreenshotPreviewModal({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {totalInView > 1 && (
-              <div className="inline-flex items-center gap-1 mr-1">
+              <div className="inline-flex items-center gap-1 mr-0.5">
                 <button
                   type="button"
                   id="preview-prev-button"
                   disabled={!onPrev}
                   onClick={onPrev ?? undefined}
                   aria-label="Previous screenshot"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -298,7 +298,7 @@ function ScreenshotPreviewModal({
                   disabled={!onNext}
                   onClick={onNext ?? undefined}
                   aria-label="Next screenshot"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -323,7 +323,7 @@ function ScreenshotPreviewModal({
                   value === "uncategorized" ? null : value
                 );
               }}
-              className="rounded-lg border border-control bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-control-hover cursor-pointer"
+              className="min-h-[40px] max-w-[165px] sm:max-w-none rounded-lg border border-control bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand cursor-pointer"
             >
               <option value="uncategorized">Uncategorized</option>
               <optgroup label="Built-in Categories">
@@ -352,9 +352,10 @@ function ScreenshotPreviewModal({
               id="preview-reclassify-button"
               disabled={isAiBusy}
               onClick={handleReclassifyClick}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
+              aria-label="Re-run AI classification"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
               <span className="hidden sm:inline">Re-run AI</span>
             </button>
 
@@ -362,9 +363,10 @@ function ScreenshotPreviewModal({
               type="button"
               id="preview-delete-button"
               onClick={() => onRequestDelete(screenshot)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-warn-soft hover:text-warn-ink hover:border-warn-border transition-colors cursor-pointer"
+              aria-label={`Delete ${screenshot.name}`}
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-control px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-warn-soft hover:text-warn-ink hover:border-warn-border transition-colors cursor-pointer"
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Delete</span>
             </button>
 
@@ -374,7 +376,7 @@ function ScreenshotPreviewModal({
               id="preview-close-button"
               onClick={onClose}
               aria-label="Close preview"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

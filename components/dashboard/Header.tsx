@@ -27,9 +27,9 @@ export function Header({
   onUncategorizedClick,
 }: HeaderProps) {
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-line">
+    <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-line">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-ink leading-tight">
             Screenshot Library
           </h1>
@@ -38,11 +38,11 @@ export function Header({
           </span>
         </div>
 
-        {/* Compact inline library summary strip (replaces oversized KPI cards) */}
+        {/* Compact inline library summary strip */}
         <div
           id="overview-stats-strip"
           aria-label="Library overview statistics"
-          className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-secondary tabular-nums"
+          className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-secondary tabular-nums"
         >
           <span>
             <strong className="font-semibold text-ink">{totalCount}</strong>{" "}
@@ -69,7 +69,8 @@ export function Header({
             <button
               type="button"
               onClick={onUncategorizedClick}
-              className="inline-flex items-center gap-1 font-medium text-brand hover:underline cursor-pointer"
+              aria-label={`Filter to ${uncategorizedCount} uncategorized screenshots`}
+              className="inline-flex items-center gap-1 rounded px-0.5 font-medium text-brand hover:underline cursor-pointer"
             >
               <strong className="font-semibold">{uncategorizedCount}</strong>{" "}
               uncategorized
@@ -113,7 +114,7 @@ export function Header({
           type="button"
           id="header-export-zip-button"
           onClick={onExportClick}
-          className="inline-flex min-h-[38px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-control bg-surface px-3.5 py-2 text-xs sm:text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+          className="inline-flex min-h-[40px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-control bg-surface px-3.5 py-2 text-xs sm:text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
         >
           <Download
             className="h-4 w-4 shrink-0 text-brand"
@@ -126,7 +127,7 @@ export function Header({
           type="button"
           id="header-upload-button"
           onClick={onUploadClick}
-          className="inline-flex min-h-[38px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs sm:text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover transition-colors cursor-pointer"
+          className="inline-flex min-h-[40px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs sm:text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover transition-colors cursor-pointer"
         >
           <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Upload</span>

@@ -138,9 +138,10 @@ function ScreenshotCardInner({
     screenshot.categoryId,
     customCategories
   );
-  const badgeClasses = categoryDef
-    ? CATEGORY_ACCENT_STYLES[categoryDef.accent].badge
-    : CATEGORY_ACCENT_STYLES.slate.badge;
+  const accentStyle = categoryDef
+    ? CATEGORY_ACCENT_STYLES[categoryDef.accent]
+    : CATEGORY_ACCENT_STYLES.slate;
+  const badgeClasses = accentStyle.badge;
   const status = screenshot.classificationStatus ?? "pending";
 
   const builtInCategories = categories.filter((c) => !c.isCustom);
@@ -151,10 +152,10 @@ function ScreenshotCardInner({
       return (
         <span
           title="Analyzing locally with CLIP"
-          className="inline-flex items-center gap-1 rounded-full border border-brand-border bg-brand-soft/95 px-1.5 py-0.5 text-[10px] font-medium text-brand backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-brand-border bg-brand-soft/95 px-2 py-0.5 text-[10px] font-medium text-brand backdrop-blur-xs"
         >
           <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden="true" />
-          {!compact && <span>Analyzing</span>}
+          <span className={compact ? "sr-only" : undefined}>Analyzing</span>
         </span>
       );
     }
@@ -163,10 +164,10 @@ function ScreenshotCardInner({
       return (
         <span
           title="Manually categorized (protected from automatic AI changes)"
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-1.5 py-0.5 text-[10px] font-medium text-ink backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-2 py-0.5 text-[10px] font-medium text-ink backdrop-blur-xs"
         >
           <UserCheck className="h-2.5 w-2.5 text-brand" aria-hidden="true" />
-          {!compact && <span>Manual</span>}
+          <span className={compact ? "sr-only" : undefined}>Manual</span>
         </span>
       );
     }
@@ -175,10 +176,10 @@ function ScreenshotCardInner({
       return (
         <span
           title={screenshot.classificationError ?? "AI classification failed"}
-          className="inline-flex items-center gap-1 rounded-full border border-warn-border bg-warn-soft/95 px-1.5 py-0.5 text-[10px] font-medium text-warn-ink backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-warn-border bg-warn-soft/95 px-2 py-0.5 text-[10px] font-medium text-warn-ink backdrop-blur-xs"
         >
           <AlertCircle className="h-2.5 w-2.5" aria-hidden="true" />
-          {!compact && <span>Failed</span>}
+          <span className={compact ? "sr-only" : undefined}>Failed</span>
         </span>
       );
     }
@@ -187,10 +188,10 @@ function ScreenshotCardInner({
       return (
         <span
           title={screenshot.classificationReason ?? "Suggested locally by CLIP AI"}
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary backdrop-blur-xs"
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-2 py-0.5 text-[10px] font-medium text-ink-secondary backdrop-blur-xs"
         >
           <Sparkles className="h-2.5 w-2.5 text-brand" aria-hidden="true" />
-          {!compact && <span>AI</span>}
+          <span className={compact ? "sr-only" : undefined}>AI</span>
         </span>
       );
     }
@@ -198,7 +199,7 @@ function ScreenshotCardInner({
     if (compact) return null;
 
     return (
-      <span className="inline-flex items-center rounded-full border border-line bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted backdrop-blur-xs">
+      <span className="inline-flex items-center rounded-full border border-line bg-surface/90 px-2 py-0.5 text-[10px] font-medium text-ink-muted backdrop-blur-xs">
         Pending
       </span>
     );
@@ -206,44 +207,50 @@ function ScreenshotCardInner({
 
   function renderCategorySelect(compactHeight = false) {
     return (
-      <select
-        id={`category-select-${screenshot.id}`}
-        value={screenshot.categoryId ?? "uncategorized"}
-        onChange={(event) => {
-          const value = event.target.value;
-          if (value === ADD_OTHER_CATEGORY_VALUE) {
-            onRequestAddCategory(screenshot.id);
-            return;
-          }
-          onManualCategoryChange(
-            screenshot.id,
-            value === "uncategorized" ? null : value
-          );
-        }}
-        aria-label={`Change category for ${screenshot.name}`}
-        className={`${
-          compactHeight ? "min-h-[34px] py-1" : "min-h-[38px] py-1.5"
-        } w-full rounded-lg border border-control bg-canvas px-2 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer`}
-      >
-        <option value="uncategorized">Uncategorized</option>
-        <optgroup label="Built-in Categories">
-          {builtInCategories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </optgroup>
-        {userCategories.length > 0 && (
-          <optgroup label="Custom Categories">
-            {userCategories.map((category) => (
+      <div className="relative flex items-center min-w-0 flex-1">
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-2.5 h-2 w-2 rounded-full ${accentStyle.dot}`}
+        />
+        <select
+          id={`category-select-${screenshot.id}`}
+          value={screenshot.categoryId ?? "uncategorized"}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (value === ADD_OTHER_CATEGORY_VALUE) {
+              onRequestAddCategory(screenshot.id);
+              return;
+            }
+            onManualCategoryChange(
+              screenshot.id,
+              value === "uncategorized" ? null : value
+            );
+          }}
+          aria-label={`Change category for ${screenshot.name}`}
+          className={`${
+            compactHeight ? "min-h-[38px] py-1" : "min-h-[40px] py-1.5"
+          } w-full min-w-0 rounded-lg border border-control bg-canvas pl-6 pr-2 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer`}
+        >
+          <option value="uncategorized">Uncategorized</option>
+          <optgroup label="Built-in Categories">
+            {builtInCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
               </option>
             ))}
           </optgroup>
-        )}
-        <option value={ADD_OTHER_CATEGORY_VALUE}>+ Add Other…</option>
-      </select>
+          {userCategories.length > 0 && (
+            <optgroup label="Custom Categories">
+              {userCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <option value={ADD_OTHER_CATEGORY_VALUE}>+ Add Other…</option>
+        </select>
+      </div>
     );
   }
 
@@ -255,7 +262,7 @@ function ScreenshotCardInner({
         data-screenshot-id={screenshot.id}
         data-selected={isSelected ? "true" : "false"}
         data-view-mode="list"
-        className={`group flex flex-col gap-3 sm:flex-row sm:items-center justify-between rounded-xl border bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
+        className={`group flex flex-col gap-2.5 sm:flex-row sm:items-center justify-between rounded-xl border bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgba(28,32,38,0.03)] transition-colors ${
           isSelected
             ? "border-brand ring-2 ring-brand/25"
             : "border-line hover:border-line-strong"
@@ -268,7 +275,7 @@ function ScreenshotCardInner({
             aria-checked={isSelected}
             aria-label={`Select ${screenshot.name}`}
             onClick={() => onToggleSelect(screenshot.id)}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               isSelected
                 ? "border-brand bg-brand text-white"
                 : "border-control bg-canvas text-transparent hover:border-brand"
@@ -311,21 +318,26 @@ function ScreenshotCardInner({
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => onPreview(screenshot)}
-                className="truncate text-left text-sm font-medium text-ink hover:text-brand transition-colors cursor-pointer max-w-full"
+                className="truncate text-left text-sm font-medium text-ink hover:text-brand transition-colors cursor-pointer min-w-0"
                 title={screenshot.name}
               >
                 {screenshot.name}
               </button>
-              {renderClassificationTag()}
+              <span className="shrink-0">{renderClassificationTag()}</span>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-ink-muted">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-muted tabular-nums">
               <span className="font-mono">
                 {formatFileSize(screenshot.fileSize)}
               </span>
+              {screenshot.width && screenshot.height && (
+                <span className="font-mono hidden md:inline">
+                  {screenshot.width}×{screenshot.height}
+                </span>
+              )}
               <span>{formatDateAdded(screenshot.dateAdded)}</span>
               <span
                 className={`inline-flex items-center rounded-full border px-2 py-0 text-[10px] font-medium ${badgeClasses}`}
@@ -336,16 +348,18 @@ function ScreenshotCardInner({
           </div>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:w-auto pl-10 sm:pl-0">
-          <div className="w-44 max-w-full">{renderCategorySelect(true)}</div>
+        <div className="flex items-center gap-1.5 sm:w-auto pl-11 sm:pl-0">
+          <div className="flex-1 sm:flex-none sm:w-44 min-w-0">
+            {renderCategorySelect(true)}
+          </div>
 
           <button
             type="button"
             onClick={() => onPreview(screenshot)}
             aria-label={`Open full preview of ${screenshot.name}`}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-control bg-surface text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
           >
-            <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            <Eye className="h-4 w-4 text-brand" aria-hidden="true" />
           </button>
 
           {status === "failed" && onRetrySingle && (
@@ -354,9 +368,9 @@ function ScreenshotCardInner({
               disabled={isAiBusy}
               onClick={() => onRetrySingle(screenshot)}
               aria-label={`Retry AI classification for ${screenshot.name}`}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warn-border bg-warn-soft text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-warn-border bg-warn-soft text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 
@@ -364,9 +378,9 @@ function ScreenshotCardInner({
             type="button"
             onClick={() => onRequestDelete(screenshot)}
             aria-label={`Delete ${screenshot.name}`}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </article>
@@ -433,12 +447,12 @@ function ScreenshotCardInner({
               event.stopPropagation();
               onToggleSelect(screenshot.id);
             }}
-            className={`absolute top-1.5 left-1.5 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+            className={`absolute top-1.5 left-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               isSelected
                 ? "border-brand bg-brand text-white shadow-xs"
                 : selectionMode
                   ? "border-control bg-surface/95 text-transparent hover:border-brand"
-                  : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+                  : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
             }`}
           >
             <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
@@ -451,12 +465,14 @@ function ScreenshotCardInner({
 
         <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
           <div className="min-w-0 flex-1">
-            <h3
-              className="truncate text-xs font-medium text-ink"
+            <button
+              type="button"
+              onClick={() => onPreview(screenshot)}
+              className="block w-full truncate text-left text-xs font-medium text-ink hover:text-brand transition-colors cursor-pointer"
               title={screenshot.name}
             >
               {screenshot.name}
-            </h3>
+            </button>
             <span
               className={`mt-1 inline-block max-w-full truncate rounded-full border px-1.5 py-0 text-[10px] font-medium ${badgeClasses}`}
             >
@@ -468,7 +484,7 @@ function ScreenshotCardInner({
             type="button"
             onClick={() => onRequestDelete(screenshot)}
             aria-label={`Delete ${screenshot.name}`}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -492,7 +508,7 @@ function ScreenshotCardInner({
           : "border-line hover:border-line-strong"
       }`}
     >
-      {/* Thumbnail container with touch-friendly selection checkbox */}
+      {/* Unobstructed archival thumbnail with selection checkbox & compact AI/Manual indicator */}
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-line bg-canvas">
         <button
           type="button"
@@ -539,7 +555,7 @@ function ScreenshotCardInner({
           )}
         </button>
 
-        {/* Selection checkbox (always accessible on touch & desktop) */}
+        {/* Selection checkbox (always visible on touch/selection mode, revealed on hover or keyboard focus) */}
         <button
           type="button"
           role="checkbox"
@@ -549,56 +565,58 @@ function ScreenshotCardInner({
             event.stopPropagation();
             onToggleSelect(screenshot.id);
           }}
-          className={`absolute top-2 left-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+          className={`absolute top-2 left-2 inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
             isSelected
               ? "border-brand bg-brand text-white shadow-xs"
               : selectionMode
                 ? "border-control bg-surface/95 text-transparent hover:border-brand"
-                : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
+                : "border-control bg-surface/90 text-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100 hover:border-brand"
           }`}
         >
           <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
         </button>
 
-        {/* Category + status badges */}
-        <div className="pointer-events-none absolute top-2 right-2 left-12 flex items-center justify-end gap-1">
-          <span
-            className={`truncate rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs ${badgeClasses}`}
-          >
-            {categoryLabel}
-          </span>
+        {/* Compact AI / Manual / Failed status pill */}
+        <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1">
           {renderClassificationTag(!isLarge)}
         </div>
       </div>
 
-      {/* Metadata, manual category selector & actions */}
+      {/* Metadata, color-coded manual category selector & quiet footer actions */}
       <div
         className={`flex flex-1 flex-col justify-between ${
-          isLarge ? "p-4" : "p-3"
+          isLarge ? "p-3.5" : "p-2.5"
         }`}
       >
         <div className="min-w-0">
-          <h3
-            className={`truncate font-medium text-ink ${
+          <button
+            type="button"
+            onClick={() => onPreview(screenshot)}
+            className={`block w-full truncate text-left font-medium text-ink hover:text-brand transition-colors cursor-pointer ${
               isLarge ? "text-sm" : "text-[13px]"
             }`}
             title={screenshot.name}
           >
             {screenshot.name}
-          </h3>
+          </button>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-muted tabular-nums">
             <span className="font-mono">
               {formatFileSize(screenshot.fileSize)}
             </span>
+            {isLarge && screenshot.width && screenshot.height && (
+              <span className="font-mono">
+                {screenshot.width}×{screenshot.height}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{formatDateAdded(screenshot.dateAdded)}</span>
             </span>
           </div>
 
-          {/* Manual category correction selector */}
-          <div className={isLarge ? "mt-3" : "mt-2.5"}>
+          {/* Inline color-coded manual category selector */}
+          <div className={isLarge ? "mt-3" : "mt-2"}>
             <label
               htmlFor={`category-select-${screenshot.id}`}
               className="sr-only"
@@ -611,15 +629,15 @@ function ScreenshotCardInner({
 
         <div
           className={`${
-            isLarge ? "mt-3.5 pt-3" : "mt-2.5 pt-2.5"
-          } border-t border-line flex flex-wrap items-center justify-between gap-2`}
+            isLarge ? "mt-3 pt-2.5" : "mt-2 pt-2"
+          } border-t border-line flex items-center justify-between gap-2`}
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => onPreview(screenshot)}
               aria-label={`Open full preview of ${screenshot.name}`}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               <span>Preview</span>
@@ -631,7 +649,7 @@ function ScreenshotCardInner({
                 disabled={isAiBusy}
                 onClick={() => onRetrySingle(screenshot)}
                 aria-label={`Retry AI classification for ${screenshot.name}`}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-warn-border bg-warn-soft px-2 py-1 text-xs font-medium text-warn-ink hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry</span>
@@ -643,7 +661,7 @@ function ScreenshotCardInner({
             type="button"
             onClick={() => onRequestDelete(screenshot)}
             aria-label={`Delete ${screenshot.name}`}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-muted hover:bg-warn-soft hover:text-warn-ink transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             {isLarge && <span>Delete</span>}

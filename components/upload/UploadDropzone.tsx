@@ -101,7 +101,7 @@ export function UploadDropzone({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-dashed px-3.5 py-2.5 transition-colors ${
+        className={`relative flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-dashed px-3.5 py-2 transition-colors ${
           disabled
             ? "border-line bg-canvas/70 opacity-75"
             : isDragging
@@ -139,7 +139,7 @@ export function UploadDropzone({
           id="browse-files-button"
           disabled={disabled}
           onClick={openFilePicker}
-          className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-control bg-surface px-3 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-60 transition-colors cursor-pointer"
+          className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-control bg-surface px-3 py-1 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-60 transition-colors cursor-pointer"
         >
           <FolderOpen className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
           <span>{selectedCount > 0 ? "Add More Files" : "Browse Files"}</span>
@@ -190,7 +190,7 @@ export function UploadDropzone({
           id="browse-files-button"
           disabled={disabled}
           onClick={openFilePicker}
-          className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
+          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-60 transition-colors cursor-pointer"
         >
           <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{selectedCount > 0 ? "Add More Files" : "Browse Files"}</span>

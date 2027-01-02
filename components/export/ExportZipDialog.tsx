@@ -251,7 +251,7 @@ function ExportZipDialogInner({
             disabled={isExporting}
             onClick={onClose}
             aria-label="Close export dialog"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-control text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -358,6 +358,7 @@ function ExportZipDialogInner({
                 aria-valuenow={progressPercent}
                 aria-valuemin={0}
                 aria-valuemax={100}
+                aria-label="ZIP export progress"
                 className="h-1.5 w-full overflow-hidden rounded-full bg-surface"
               >
                 <div
@@ -416,7 +417,7 @@ function ExportZipDialogInner({
               type="button"
               disabled={isExporting}
               onClick={onClose}
-              className="rounded-xl border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
+              className="min-h-[40px] rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               Close
             </button>
@@ -426,7 +427,7 @@ function ExportZipDialogInner({
               id="confirm-export-zip-button"
               disabled={isExporting || targetRecords.length === 0}
               onClick={() => void handleExport()}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,32,38,0.08)] hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               {isExporting ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

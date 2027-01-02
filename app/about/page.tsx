@@ -254,14 +254,14 @@ export default function AboutPage() {
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover transition-colors"
             >
               <span>Open Your Library</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href="/updates"
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors"
             >
               <History className="h-4 w-4 text-brand" aria-hidden="true" />
               <span>View Development Updates</span>

@@ -95,7 +95,7 @@ export function GalleryToolbar({
               }
             }}
             placeholder="Search screenshots…"
-            className="min-h-[38px] w-full min-w-[185px] rounded-lg border border-control bg-surface py-1.5 pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
+            className="min-h-[40px] w-full min-w-0 rounded-lg border border-control bg-surface py-1.5 pl-9 pr-9 text-sm text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-brand transition-colors"
           />
           {query.searchQuery && (
             <button
@@ -103,7 +103,7 @@ export function GalleryToolbar({
               id="gallery-search-clear"
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+              className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -113,7 +113,7 @@ export function GalleryToolbar({
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Status filter */}
-          <div className="relative inline-flex items-center">
+          <div className="relative inline-flex flex-1 sm:flex-none min-w-0 items-center">
             <Filter
               className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
               aria-hidden="true"
@@ -127,7 +127,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSourceChange(event.target.value as GallerySourceFilter)
               }
-              className="min-h-[38px] rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[40px] w-full sm:w-auto min-w-0 rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(
                 Object.keys(SOURCE_FILTER_LABELS) as GallerySourceFilter[]
@@ -140,7 +140,7 @@ export function GalleryToolbar({
           </div>
 
           {/* Sort */}
-          <div className="relative inline-flex items-center">
+          <div className="relative inline-flex flex-1 sm:flex-none min-w-0 items-center">
             <ArrowUpDown
               className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
               aria-hidden="true"
@@ -154,7 +154,7 @@ export function GalleryToolbar({
               onChange={(event) =>
                 onSortChange(event.target.value as GallerySortOption)
               }
-              className="min-h-[38px] rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
+              className="min-h-[40px] w-full sm:w-auto min-w-0 rounded-lg border border-control bg-surface py-1.5 pl-8 pr-2.5 text-xs font-medium text-ink hover:border-control-hover focus:border-brand transition-colors cursor-pointer"
             >
               {(Object.keys(SORT_OPTION_LABELS) as GallerySortOption[]).map(
                 (key) => (
@@ -171,7 +171,7 @@ export function GalleryToolbar({
             id="gallery-density-control"
             role="group"
             aria-label="Gallery card size"
-            className="inline-flex items-center rounded-lg border border-control bg-surface p-0.5"
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-control bg-surface p-0.5"
           >
             {DENSITY_OPTIONS.map((opt) => {
               const Icon = opt.icon;
@@ -188,7 +188,7 @@ export function GalleryToolbar({
                     onViewModeChange("grid");
                     onDensityChange(opt.id);
                   }}
-                  className={`inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
                       ? "bg-brand-soft text-brand"
                       : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -209,7 +209,7 @@ export function GalleryToolbar({
               onClick={() =>
                 onViewModeChange(viewMode === "list" ? "grid" : "list")
               }
-              className={`inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === "list"
                   ? "bg-brand-soft text-brand"
                   : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -226,7 +226,7 @@ export function GalleryToolbar({
             id="gallery-select-mode-button"
             aria-pressed={selectionMode}
             onClick={onToggleSelectionMode}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               selectionMode
                 ? "border-brand bg-brand-soft text-brand"
                 : "border-control bg-surface text-ink hover:bg-subtle hover:border-control-hover"
@@ -240,8 +240,9 @@ export function GalleryToolbar({
           <button
             type="button"
             id="gallery-export-zip-button"
+            aria-label="Export ZIP archive"
             onClick={onOpenExport}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-control bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle hover:border-control-hover transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             <span className="hidden sm:inline">Export</span>
@@ -265,7 +266,7 @@ export function GalleryToolbar({
             type="button"
             id="gallery-reset-filters-button"
             onClick={onResetFilters}
-            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-control bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink hover:border-control-hover transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Reset filters</span>
